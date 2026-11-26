@@ -7,13 +7,13 @@ const { delimiter, isAbsolute, join } = require('node:path')
 const { createInterface } = require('node:readline')
 const { promisify } = require('node:util')
 const { Terminal } = require('@xterm/headless')
-const { codexQuota, grokQuota, claudeQuota } = require('./quota')
+const { codexQuota, grokQuota, claudeQuota, codexResets } = require('./quota')
 
 const exec = promisify(execFile)
 const home = homedir()
 const cwd = tmpdir()
 const timeout = 14_000
-const clientInfo = { name: 'agent_timer', version: '0.1.0' }
+const clientInfo = { name: 'agent_timer', version: require('../package.json').version }
 
 const providers = [
   { id: 'codex', name: 'Codex', executable: 'codex', probe: readCodex, login: 'codex login' },
@@ -117,6 +117,7 @@ async function readCodex(executable) {
     const choices = Array.isArray(models?.data) ? models.data : []
     const model = choices.find(item => item?.isDefault) ?? choices.find(item => item && !item.hidden)
     return { windows: codexQuota(limits), model: shortText(model?.displayName ?? model?.model),
+      bank: codexResets(limits), ordinaryUsageAllowed: limits?.ordinaryUsageAllowed,
       plan: shortText(account?.account?.planType ?? limits?.rateLimits?.planType) }
   })
 }
@@ -246,7 +247,7 @@ async function readProvider({ id, name, executable, probe, login }) {
   if (!path) return { ...base, state: 'missing', detail: `Install the ${name} CLI to connect it.` }
   try {
     const data = await probe(path)
-    if (data.windows.length) return { ...base, ...data, state: 'live', observedAt: Date.now() }
+    if (data.windows.length || data.bank) return { ...base, ...data, state: 'live', observedAt: Date.now() }
     return { ...base, state: 'unavailable', detail: 'The CLI did not report subscription quota.' }
   } catch (error) {
     return { ...base, state: error.state || 'unavailable',

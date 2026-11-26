@@ -1,7 +1,7 @@
 {
   "name": "agent-timer",
   "productName": "Agent Timer",
-  "version": "0.1.0",
+  "version": "0.0.0",
   "private": true,
   "description": "A desktop widget for AI subscription quota and reset windows",
   "author": "Agent Timer",
@@ -9,8 +9,8 @@
   "scripts": {
     "start": "electron .",
     "test": "node --test",
-    "build:mac": "electron-builder --mac dmg",
-    "build:linux": "electron-builder --linux deb"
+    "build:mac": "sh scripts/build-release.sh mac",
+    "build:linux": "sh scripts/build-release.sh linux"
   },
   "build": {
     "appId": "local.agenttimer.desktop",

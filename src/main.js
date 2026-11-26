@@ -1,9 +1,10 @@
 'use strict'
 
-const { app, BrowserWindow, ipcMain } = require('electron')
+const { app, BrowserWindow, ipcMain, shell } = require('electron')
 const { join } = require('node:path')
 const { pathToFileURL } = require('node:url')
 const { readProviders } = require('./providers')
+const { version, sourceCommit } = require('../package.json')
 
 const demo = process.argv.includes('--demo')
 const startedAt = Date.now()
@@ -18,7 +19,7 @@ if (!app.requestSingleInstanceLock()) app.quit()
 function widget() {
   window = new BrowserWindow({
     width: 436,
-    height: 610,
+    height: 754,
     minWidth: 380,
     minHeight: 420,
     title: 'Agent Timer',
@@ -39,12 +40,16 @@ function widget() {
 
 function demoProviders(now) {
   const window = (label, used, minutes) => ({ label, used, reset: now + minutes * 60_000, shared: true })
+  const offer = (hours) => ({ title: 'Full reset', kind: 'full', expires: now + hours * 3_600_000 })
+  const codexBank = { count: 2, unknown: 0, entries: [offer(20), offer(144)] }
   return [
-    { id: 'codex', name: 'Codex', plan: 'Plus', model: 'GPT-5.4', windows: [window('5-hour', 34, 105), window('Weekly', 62, 3120)] },
+    { id: 'codex', name: 'Codex', plan: 'Plus', model: 'GPT-5.4', bank: codexBank, windows: [window('5-hour', 34, 105), window('Weekly', 62, 3120)] },
     { id: 'claude', name: 'Claude Code', plan: 'Pro', model: 'Sonnet', windows: [window('5-hour', 79, 52), window('Weekly', 46, 4790)] },
     { id: 'grok', name: 'Grok Build', plan: 'SuperGrok', model: 'Grok 4.6', windows: [window('Weekly', 28, 1630)] }
   ].map(provider => ({ ...provider, state: 'live', observedAt: now }))
 }
+
+const build = sourceCommit ? { version, sourceCommit } : null
 
 function trusted(event) {
   return window?.webContents === event.sender && event.senderFrame?.url === pathToFileURL(page).href &&
@@ -54,23 +59,29 @@ function trusted(event) {
 ipcMain.handle('quota:read', (event) => {
   if (!trusted(event)) return null
   if (pending) return pending
-  if (Date.now() - lastRefresh < 10_000) return { demo, providers: previous, checkedAt: lastRefresh }
+  if (Date.now() - lastRefresh < 10_000) return { demo, providers: previous, checkedAt: lastRefresh, build }
   pending = (demo ? Promise.resolve(demoProviders(startedAt)) : readProviders()).then(providers => {
     lastRefresh = Date.now()
     previous = providers.map(provider => {
-      const cached = previous.find(item => item.id === provider.id && item.windows.length)
+      const cached = previous.find(item => item.id === provider.id && (item.windows.length || item.bank))
       if (provider.state === 'unavailable' && cached) {
         return { ...cached, state: 'stale', detail: provider.detail }
       }
       return provider
     })
-    return { demo, providers: previous, checkedAt: lastRefresh }
+    return { demo, providers: previous, checkedAt: lastRefresh, build }
   }).finally(() => { pending = null })
   return pending
 })
 
 ipcMain.handle('window:pin', (event, pinned) => {
   if (trusted(event) && typeof pinned === 'boolean') window.setAlwaysOnTop(pinned)
+})
+
+ipcMain.handle('usage:open', (event, provider) => {
+  if (!trusted(event)) return
+  if (provider === 'claude') return shell.openExternal('https://claude.ai/settings/usage')
+  if (provider === 'codex') return shell.openExternal('https://chatgpt.com/codex/settings/usage')
 })
 
 app.on('second-instance', () => {

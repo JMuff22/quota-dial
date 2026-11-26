@@ -1,0 +1,15 @@
+# Changelog
+
+## 0.2.0
+
+- Show individual Codex banked resets and their expiration times when the App Server provides them.
+- Save and remove Claude reset offers copied from Settings → Usage.
+- Consider expiring offers, natural reset timing, and quota restored in the model recommendation.
+- Add System, Light, and Dark appearance settings and use the Codex and Claude application icons.
+- Build installers from a clean, tagged Git snapshot and include the source commit in the app.
+
+## 0.1.0
+
+- Introduce automatic CLI detection, quota rings, and reset countdowns for Codex, Claude Code, and Grok Build.
+- Recommend a model by its quota headroom and provide a pin control.
+- Build an Apple Silicon DMG and amd64 Debian package.

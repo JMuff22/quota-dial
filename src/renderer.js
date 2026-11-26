@@ -1,6 +1,6 @@
 'use strict'
 
-const { recommendation: pickModel, countdown: untilReset } = globalThis.quotaLogic
+const { recommendation: pickModel, countdown: untilReset, activeResets: availableResets, parseResetExpiry: readExpiry } = globalThis.quotaLogic
 
 const api = window.agentTimer
 const refreshButton = document.getElementById('refresh')
@@ -12,7 +12,18 @@ const detail = document.getElementById('recommendation-detail')
 const time = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' })
 const clock = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' })
 const percent = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 })
-const marks = { codex: 'C', claude: '✳', grok: 'G' }
+const appearance = document.getElementById('theme')
+const dialog = document.getElementById('reset-dialog')
+const expiryInput = document.getElementById('reset-expiry')
+const resetError = document.getElementById('reset-error')
+const kinds = { full: 'Full reset', session: 'Five-hour reset', weekly: 'Weekly reset', fable: 'Fable limit reset' }
+const systemDark = matchMedia('(prefers-color-scheme: dark)')
+let savedResets = []
+try {
+  const stored = JSON.parse(localStorage.getItem('claude-resets'))
+  if (Array.isArray(stored)) savedResets = stored.filter(item =>
+    Object.hasOwn(kinds, item?.kind) && Number.isFinite(item.expires) && Number.isFinite(new Date(item.expires).getTime()))
+} catch {}
 const labels = { live: 'Live', stale: 'Last known', missing: 'CLI missing', 'sign-in': 'Sign-in required', unavailable: 'Unavailable' }
 let snapshot
 let refreshing = false
@@ -34,7 +45,7 @@ function meter(window, now) {
   ring.setAttribute('aria-valuenow', window.used)
   ring.setAttribute('aria-valuetext', percent.format(window.used) + '% used')
   ring.style.setProperty('--usage', window.used)
-  ring.style.setProperty('--ink', window.used >= 95 ? '#ac4e3b' : window.used >= 75 ? '#a06828' : '#41886b')
+  if (window.used >= 75) ring.classList.add(window.used >= 95 ? 'critical' : 'high')
   ring.append(element('span', '', percent.format(window.used) + '%'))
   const info = element('div', 'window-info')
   info.append(element('strong', '', window.label))
@@ -48,13 +59,81 @@ function meter(window, now) {
   return card
 }
 
+function storeResets(entries) {
+  savedResets = entries
+  localStorage.setItem('claude-resets', JSON.stringify(entries))
+  render()
+}
+
+function resetBank(provider, now) {
+  const card = element('article', 'provider bank')
+  const heading = element('header')
+  heading.append(element('h3', '', provider.name))
+  const settings = element('button', 'inline-button bank-link', 'Usage settings')
+  settings.type = 'button'
+  settings.addEventListener('click', () => api.usage(provider.id))
+  heading.append(settings)
+  card.append(heading)
+
+  const entries = availableResets(provider.bank?.entries, now)
+  if (entries.length) {
+    const list = element('ul', 'offers')
+    for (const offer of entries) {
+      const item = element('li')
+      const text = element('div')
+      text.append(element('strong', '', offer.title))
+      const expires = offer.expires === null ? 'No expiry reported' : 'Expires ' + time.format(offer.expires) + ' · ' + untilReset(offer.expires, now) + ' left'
+      text.append(element('small', '', expires))
+      item.append(text)
+      if (provider.id === 'claude') {
+        const remove = element('button', 'inline-button', 'Remove')
+        remove.type = 'button'
+        remove.setAttribute('aria-label', 'Remove ' + offer.title + ' · ' + expires)
+        remove.addEventListener('click', () => {
+          document.getElementById('add-reset').focus()
+          storeResets(savedResets.filter(entry => entry.id !== offer.id))
+        })
+        item.append(remove)
+      }
+      list.append(item)
+    }
+    card.append(list)
+  }
+  if (provider.state === 'stale' && provider.bank) card.append(element('p', 'detail', 'Last known balance'))
+  const missing = provider.bank?.unknown
+  if (missing) card.append(element('p', 'detail', missing + (missing === 1 ? ' additional reset has' : ' additional resets have') + ' no expiry details from Codex.'))
+  if (!entries.length && !missing) {
+    const message = provider.id === 'claude' ? 'No saved Claude offers.' :
+      provider.bank ? 'No redeemable resets reported.' : 'Reset balance unavailable from the CLI.'
+    card.append(element('p', 'detail', message))
+  }
+  return card
+}
+
+function providerIcon(provider) {
+  if (provider.id === 'grok') return element('span', 'monogram', 'G')
+  const image = element('img', 'provider-icon')
+  image.alt = ''
+  const dark = appearance.value === 'dark' || (appearance.value === 'system' && systemDark.matches)
+  image.src = provider.id === 'claude' ? 'icons/claude.png' : dark ? 'icons/codex-dark.png' : 'icons/codex-light.png'
+  return image
+}
+
 function render() {
   if (!snapshot) return
   const now = Date.now()
-  const { providers, demo, checkedAt } = snapshot
+  const { demo, checkedAt, build } = snapshot
+  const manual = savedResets.map(entry => ({ ...entry, title: kinds[entry.kind] }))
+  const providers = snapshot.providers.map(provider => provider.id === 'claude'
+    ? { ...provider, bank: { entries: manual } } : provider)
   const pick = pickModel(providers, now)
   title.textContent = pick ? providers.find(item => item.id === pick.id).name + ' · ' + pick.model : 'No recommendation yet'
-  if (pick) {
+  if (pick?.offer) {
+    const expires = pick.offer.expires === null ? '.' : ' before it expires in ' + untilReset(pick.offer.expires, now) + '.'
+    detail.textContent = 'If you redeem the ' + pick.offer.title.toLowerCase() + expires +
+      (pick.afterUsed === 0 ? ' It could restore your tightest window in full.' :
+        ' Estimated tightest window after redemption: ' + percent.format(100 - pick.afterUsed) + '% left.')
+  } else if (pick) {
     const remaining = percent.format(100 - pick.used) + '% left in its tightest window (' + pick.window + ').'
     detail.textContent = remaining + (pick.reset ? ' Resets in ' + untilReset(pick.reset, now) + '.' : '')
   } else {
@@ -66,7 +145,7 @@ function render() {
   container.replaceChildren(...providers.map(provider => {
     const card = element('article', 'provider ' + provider.id)
     const heading = element('header')
-    const mark = element('span', 'monogram', marks[provider.id])
+    const mark = providerIcon(provider)
     mark.setAttribute('aria-hidden', 'true')
     const identity = element('div')
     identity.append(element('h3', '', provider.name))
@@ -85,6 +164,12 @@ function render() {
     }
     return card
   }))
+  const banks = document.getElementById('banks')
+  const focused = banks.contains(document.activeElement)
+  if (!focused) banks.replaceChildren(...providers.filter(provider => provider.id !== 'grok').map(provider => resetBank(provider, now)))
+  const buildLabel = document.getElementById('build')
+  buildLabel.textContent = build ? 'v' + build.version : ''
+  buildLabel.title = build ? 'Git commit ' + build.sourceCommit : ''
   document.getElementById('mode').hidden = !demo
   if (!refreshing) {
     const caption = 'Checked at ' + clock.format(checkedAt) + ' · Auto-refresh on'
@@ -108,6 +193,46 @@ async function refresh() {
     refreshButton.setAttribute('aria-busy', 'false')
   }
 }
+
+const priorTheme = localStorage.getItem('theme')
+appearance.value = ['light', 'dark'].includes(priorTheme) ? priorTheme : 'system'
+function applyAppearance() {
+  document.documentElement.setAttribute('data-theme', appearance.value)
+  render()
+}
+appearance.addEventListener('change', () => {
+  localStorage.setItem('theme', appearance.value)
+  applyAppearance()
+})
+systemDark.addEventListener('change', applyAppearance)
+applyAppearance()
+
+document.getElementById('add-reset').addEventListener('click', () => {
+  expiryInput.value = ''
+  resetError.textContent = ''
+  dialog.showModal()
+  expiryInput.focus()
+})
+document.getElementById('cancel-reset').addEventListener('click', () => dialog.close())
+document.getElementById('claude-usage').addEventListener('click', () => api.usage('claude'))
+document.getElementById('reset-form').addEventListener('submit', event => {
+  event.preventDefault()
+  const date = readExpiry(expiryInput.value)
+  if (!date || date <= Date.now()) {
+    resetError.textContent = 'Enter a future expiry, such as Dec 11, 12:00 AM GMT+2.'
+    expiryInput.focus()
+    return
+  }
+  const kind = document.getElementById('reset-kind').value
+  if (!Object.hasOwn(kinds, kind)) return
+  const entries = availableResets(savedResets)
+  if (entries.length >= 50) {
+    resetError.textContent = 'Remove an existing reset before adding another.'
+    return
+  }
+  storeResets([...entries, { id: crypto.randomUUID(), kind, expires: date }])
+  dialog.close()
+})
 
 document.body.classList.toggle('mac', api.mac)
 let pinned = localStorage.getItem('pinned') === 'true'

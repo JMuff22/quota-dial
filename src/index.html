@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
   <title>Agent Timer</title>
   <link rel="stylesheet" href="style.css">
   <script src="quota.js" defer></script>
@@ -13,6 +13,11 @@
   <header class="titlebar">
     <span class="wordmark">Agent Timer</span>
     <div class="actions">
+      <select id="theme" aria-label="Appearance" title="Appearance">
+        <option value="system">System</option>
+        <option value="light">Light</option>
+        <option value="dark">Dark</option>
+      </select>
       <button id="pin" aria-label="Keep on top" aria-pressed="false" title="Keep on top">Pin</button>
       <button id="refresh" aria-label="Refresh quotas" title="Refresh quotas">↻</button>
     </div>
@@ -30,10 +35,38 @@
       </header>
       <div id="providers"></div>
     </section>
+    <section class="usage" aria-labelledby="reset-heading">
+      <header class="section-heading">
+        <h2 id="reset-heading">Redeemable resets</h2>
+        <button type="button" id="add-reset" class="text-button">Add Claude reset</button>
+      </header>
+      <div id="banks"></div>
+    </section>
     <footer>
       <span id="status" role="status">Checking local tools…</span>
+      <span id="build"></span>
       <span id="mode" hidden>Demo data</span>
     </footer>
   </main>
+  <dialog id="reset-dialog" aria-labelledby="add-heading">
+    <form id="reset-form">
+      <h2 id="add-heading">Add a Claude reset</h2>
+      <p class="detail">Copy the expiry from <button type="button" class="inline-button" id="claude-usage">Claude Settings → Usage</button>.</p>
+      <label for="reset-kind">Reset type</label>
+      <select id="reset-kind">
+        <option value="full">Full reset</option>
+        <option value="session">Five-hour reset</option>
+        <option value="weekly">Weekly reset</option>
+        <option value="fable">Fable limit reset</option>
+      </select>
+      <label for="reset-expiry">Expiry date and time</label>
+      <input id="reset-expiry" required maxlength="100" placeholder="Dec 11, 12:00 AM GMT+2">
+      <p id="reset-error" class="detail" role="alert"></p>
+      <div class="dialog-actions">
+        <button type="button" class="text-button" id="cancel-reset">Cancel</button>
+        <button type="submit" class="text-button save">Save reset</button>
+      </div>
+    </form>
+  </dialog>
 </body>
 </html>

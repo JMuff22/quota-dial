@@ -97,20 +97,91 @@ function countdown(reset, now = Date.now()) {
   return parts.slice(0, 2).join(' ')
 }
 
+function codexResets(result) {
+  const bank = result?.rateLimitResetCredits
+  if (!Number.isSafeInteger(bank?.availableCount) || bank.availableCount < 0) return null
+  const entries = (Array.isArray(bank.credits) ? bank.credits : [])
+    .filter(credit => credit?.status === 'available')
+    .slice(0, bank.availableCount)
+    .map(credit => ({
+      title: typeof credit.title === 'string' && credit.title.trim() ? credit.title.trim().slice(0, 80) :
+        credit.resetType === 'codexRateLimits' ? 'Full reset' : 'Banked reset',
+      kind: credit.resetType === 'codexRateLimits' ? 'full' : null,
+      expires: typeof credit.expiresAt === 'number' && Number.isFinite(new Date(credit.expiresAt * 1000).getTime())
+        ? credit.expiresAt * 1000 : null
+    }))
+  return { entries, count: bank.availableCount, unknown: bank.availableCount - entries.length }
+}
+
+function activeResets(entries = [], now = Date.now()) {
+  return entries.filter(entry => entry.expires === null || entry.expires > now)
+    .toSorted((a, b) => (a.expires ?? Infinity) - (b.expires ?? Infinity))
+}
+
+function parseResetExpiry(text, now = Date.now()) {
+  const source = text.trim()
+  const iso = source.match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(Z|[+-]\d{2}:?\d{2})?$/i)
+  const offer = source.match(/^(?:Expires\s+)?([a-z]{3,9})\s+(\d{1,2})(?:,?\s+(\d{4}))?,?\s+(\d{1,2}):(\d{2})\s*(AM|PM)?(?:\s+(GMT|UTC)(?:([+-])(\d{1,2})(?::?(\d{2}))?)?)?(?=\s|$)(?:\s+(?:Full|Five-hour|Weekly|Fable) (?:limit )?reset)?$/i)
+  if (!iso && !offer) return null
+  const months = 'jan feb mar apr may jun jul aug sep oct nov dec'.split(' ')
+  const current = new Date(now)
+  let year = Number(iso?.[1] ?? offer?.[3] ?? current.getFullYear())
+  const month = iso ? Number(iso[2]) - 1 : months.indexOf(offer[1].toLowerCase().slice(0, 3))
+  const day = Number(iso?.[3] ?? offer?.[2])
+  let hour = Number(iso?.[4] ?? offer?.[4])
+  const minute = Number(iso?.[5] ?? offer?.[5])
+  if (offer?.[6]) {
+    if (hour < 1 || hour > 12) return null
+    hour = hour % 12 + (offer[6].toUpperCase() === 'PM' ? 12 : 0)
+  }
+  if (year < 1900 || month < 0 || month > 11 || day < 1 || day > 31 || hour > 23 || minute > 59) return null
+  const zone = iso?.[6]
+  const offset = zone && zone.toUpperCase() !== 'Z' ? zone.match(/^([+-])(\d{2}):?(\d{2})$/) : null
+  const sign = offset?.[1] ?? offer?.[8]
+  const zoneHours = Number(offset?.[2] ?? offer?.[9] ?? 0)
+  const zoneMins = Number(offset?.[3] ?? offer?.[10] ?? 0)
+  if (zoneHours > 23 || zoneMins > 59) return null
+  if (!iso && !offer[3] && current.getMonth() === 11 && month === 0) year++
+  const utc = Date.UTC(year, month, day, hour, minute)
+  if (new Date(utc).getUTCDate() !== day) return null
+  if (!zone && !offer?.[7]) return new Date(year, month, day, hour, minute).getTime()
+  return utc - (sign === '-' ? -1 : 1) * (zoneHours * 60 + zoneMins) * MINUTE
+}
+
+function coveredByReset(provider, window, offer) {
+  if (offer.kind === 'full') return provider.id === 'codex' ? window.shared : true
+  if (offer.kind === 'session') return window.shared && window.label === '5-hour'
+  if (offer.kind === 'weekly') return window.shared && window.label === 'Weekly'
+  if (offer.kind === 'fable') return (window.shared && window.label === '5-hour') || window.model?.toLowerCase() === 'fable'
+  return false
+}
+
 function recommendation(providers, now = Date.now()) {
   const candidates = []
+  const conditional = []
   for (const provider of providers) {
     if (provider.state !== 'live' || !provider.model) continue
     const modelName = provider.model.toLowerCase()
     const applicable = provider.windows.filter(window => window.shared || (window.model && modelName.includes(window.model.toLowerCase())))
     if (!applicable.some(window => window.shared) || applicable.some(window => window.reset && window.reset <= now)) continue
     const tightest = applicable.toSorted((a, b) => b.used - a.used || (b.reset ?? Infinity) - (a.reset ?? Infinity))[0]
-    if (tightest.used >= 100) continue
-    candidates.push({ id: provider.id, model: provider.model, used: tightest.used, reset: tightest.reset, window: tightest.label })
+    const pick = { id: provider.id, model: provider.model, used: tightest.used, reset: tightest.reset, window: tightest.label }
+    if (tightest.used < 100 && provider.ordinaryUsageAllowed !== false) candidates.push(pick)
+    for (const offer of activeResets(provider.bank?.entries, now)) {
+      const urgent = offer.expires !== null && offer.expires - now <= 2 * DAY
+      if (!urgent && tightest.used < 100 && provider.ordinaryUsageAllowed !== false) continue
+      const near = Math.min(offer.expires ?? Infinity, now + HOUR)
+      const afterUsed = Math.max(...applicable.map(window =>
+        coveredByReset(provider, window, offer) && (!window.reset || window.reset > near) ? 0 : window.used))
+      if (tightest.used - afterUsed >= 30 && afterUsed < 100) conditional.push({ ...pick, offer, afterUsed })
+    }
   }
-  return candidates.toSorted((a, b) => a.used - b.used || (a.reset ?? Infinity) - (b.reset ?? Infinity))[0] ?? null
+  const direct = candidates.toSorted((a, b) => a.used - b.used || (a.reset ?? Infinity) - (b.reset ?? Infinity))[0]
+  const afterReset = conditional.filter(pick => !direct || pick.afterUsed <= direct.used)
+    .toSorted((a, b) => (a.offer.expires ?? Infinity) - (b.offer.expires ?? Infinity) || a.afterUsed - b.afterUsed)[0]
+  return afterReset ?? direct ?? null
 }
 
-const logic = { codexQuota, grokQuota, claudeQuota, countdown, recommendation }
+const logic = { codexQuota, grokQuota, claudeQuota, countdown, codexResets, activeResets, parseResetExpiry, recommendation }
 if (typeof module === 'object') module.exports = logic
 else globalThis.quotaLogic = logic
