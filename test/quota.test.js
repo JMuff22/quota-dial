@@ -62,7 +62,6 @@ test('browser scripts initialize in the same global scope', () => {
     document: { getElementById: () => control, body: { classList: { toggle() {} } }, documentElement: control },
     window: { agentTimer: { pin() {}, read: () => new Promise(() => {}) } },
     localStorage: { getItem: () => null },
-    matchMedia: () => control,
     setInterval() {}
   })
   for (const path of ['quota.js', 'renderer.js']) {
@@ -106,4 +105,26 @@ test('an expiring banked reset changes the pick only if it restores enough usabl
   assert.equal(recommendation([codex, { ...claude, windows: [pool(95, 'Weekly', now + 1000)] }], now).offer, undefined)
   assert.equal(recommendation([codex, { ...claude, bank: { entries: [{ ...reset, kind: 'session' }] } }], now).id, 'codex')
   assert.equal(recommendation([codex, { ...claude, bank: { entries: [{ ...reset, expires: now }] } }], now).id, 'codex')
+})
+
+test('Claude scheduled resets honor the zone in CLI output, including at midnight', () => {
+  const date = Date.UTC(2026, 10, 26, 8, 19)
+  const result = claudeQuota(
+    'Current session\n42% used\nResets 2:30pm (UTC)\nCurrent week (all models)\n12% used\nResets Dec 11 at 12am (Europe/Helsinki)', date
+  )
+  assert.deepEqual(result.map(window => window.reset), [Date.UTC(2026, 10, 26, 14, 30), Date.UTC(2026, 11, 10, 22)])
+  const west = claudeQuota('Current session\n1% used\nResets 11:00pm (America/Los_Angeles)', Date.UTC(2026, 11, 11, 2))
+  assert.equal(west[0].reset, Date.UTC(2026, 11, 11, 7))
+  const fallBack = claudeQuota('Current session\n1% used\nResets Oct 25 at 3:30am (Europe/Helsinki)', Date.UTC(2026, 9, 25, 1, 5))
+  assert.equal(fallBack[0].reset, Date.UTC(2026, 9, 25, 1, 30))
+})
+
+test('the saved Claude reset keeps its UTC instant when displayed in another zone', () => {
+  const { parseResetExpiry, localResetTime } = require('../src/quota')
+  const date = Date.UTC(2026, 10, 26, 8, 19)
+  const expiry = parseResetExpiry('Expires 11 Dec, 00:00 EET · 2w 13h', date)
+  assert.equal(expiry, Date.UTC(2026, 11, 10, 22))
+  assert.equal(countdown(expiry, date), '2w 13h')
+  assert.equal(localResetTime(expiry, 'Europe/Helsinki', 'en-GB'), '11 Dec, 00:00 EET')
+  assert.equal(localResetTime(expiry, 'UTC', 'en-GB'), '10 Dec, 22:00 UTC')
 })

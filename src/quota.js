@@ -6,7 +6,7 @@ const DAY = 24 * HOUR
 
 function quota(label, used, reset, model = null) {
   if (typeof used !== 'number' || !Number.isFinite(used) || used < 0) return null
-  return { label, used: Math.min(used, 100), reset: Number.isFinite(reset) && reset > 0 ? reset : null, shared: !model, model }
+  return { label, used: Math.min(used, 100), reset: reset > 0 && Number.isFinite(new Date(reset).getTime()) ? reset : null, shared: !model, model }
 }
 
 function windowName(minutes, fallback) {
@@ -49,6 +49,7 @@ function grokQuota(result) {
 
 function claudeReset(line, now) {
   if (!line) return null
+  line = line.trim()
   const relative = line.match(/^in (.+)/i)
   if (relative) {
     const units = { w: 7 * DAY, d: DAY, h: HOUR, m: MINUTE }
@@ -56,21 +57,48 @@ function claudeReset(line, now) {
       .reduce((sum, [, count, unit]) => sum + Number(count) * units[unit.toLowerCase()], 0)
     return duration ? now + duration : null
   }
-  const local = new Date(now)
-  const clock = line.match(/\b(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\s*(?:\(|$)/i)
+  const clock = line.match(/\b(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\s*(?:\(([^)]+)\))?$/i)
   if (!clock || (!clock[2] && !clock[3])) return null
-  const hour = clock[3] ? Number(clock[1]) % 12 + (clock[3].toLowerCase() === 'pm' ? 12 : 0) : Number(clock[1])
-  const minute = Number(clock[2] ?? 0)
-  if (hour > 23 || minute > 59) return null
-  const date = line.slice(0, clock.index).replace(/^(?:at|on)\s+/i, '').replace(/\s+at\s*$/i, '').trim()
-  if (date) {
-    const time = (year) => Date.parse(`${date} ${year} ${hour}:${String(minute).padStart(2, '0')}`)
-    const next = time(local.getFullYear())
-    return Number.isFinite(next) ? (next < now - 7 * DAY ? time(local.getFullYear() + 1) : next) : null
+  const [, hours, minutes, meridiem, timeZone] = clock
+  const hour = meridiem ? Number(hours) % 12 + (meridiem.toLowerCase() === 'pm' ? 12 : 0) : Number(hours)
+  const minute = Number(minutes ?? 0)
+  if (hour > 23 || minute > 59 || (meridiem && (Number(hours) < 1 || Number(hours) > 12))) return null
+
+  let parts
+  try {
+    parts = new Intl.DateTimeFormat('en-GB', {
+      timeZone, year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', hourCycle: 'h23'
+    })
+  } catch { return null }
+  // Encode wall-clock values as UTC to compare them and resolve the source zone's offset.
+  const wallAt = (epoch) => {
+    const fields = Object.fromEntries(parts.formatToParts(epoch).map(({ type, value }) => [type, Number(value)]))
+    return Date.UTC(fields.year, fields.month - 1, fields.day, fields.hour, fields.minute)
   }
-  local.setHours(hour, minute, 0, 0)
-  if (local.getTime() < now - MINUTE) local.setDate(local.getDate() + 1)
-  return local.getTime()
+  const localNow = wallAt(now)
+  const date = line.slice(0, clock.index).replace(/^(?:at|on)\s+/i, '').replace(/\s+at\s*$/i, '').trim()
+  let wall
+  if (date) {
+    const year = new Date(localNow).getUTCFullYear()
+    const at = (year) => Date.parse(`${date} ${year} ${hour}:${String(minute).padStart(2, '0')} UTC`)
+    wall = at(year)
+    if (wall < localNow - 7 * DAY && new Date(localNow).getUTCMonth() === 11 && new Date(wall).getUTCMonth() === 0) {
+      wall = at(year + 1)
+    }
+  } else {
+    const today = new Date(localNow)
+    wall = today.setUTCHours(hour, minute, 0, 0)
+  }
+  if (!Number.isFinite(wall)) return null
+
+  const instantsAt = value => [...new Set([-DAY, DAY].map(delta => {
+    const sample = value + delta
+    return value - (wallAt(sample) - sample)
+  }))].filter(instant => wallAt(instant) === value).sort((a, b) => a - b)
+  const instants = instantsAt(wall)
+  const imminent = instants.find(instant => instant >= now - MINUTE)
+  if (!date && imminent === undefined && instants.length) return instantsAt(wall + DAY)[0] ?? null
+  return imminent ?? instants[0] ?? null
 }
 
 function claudeQuota(screen, now = Date.now()) {
@@ -118,8 +146,17 @@ function activeResets(entries = [], now = Date.now()) {
     .toSorted((a, b) => (a.expires ?? Infinity) - (b.expires ?? Infinity))
 }
 
+function localResetTime(epoch, timeZone, locale) {
+  return new Intl.DateTimeFormat(locale, {
+    timeZone, month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short'
+  }).format(epoch)
+}
+
 function parseResetExpiry(text, now = Date.now()) {
-  const source = text.trim()
+  const source = text.split('·', 1)[0].trim()
+    .replace(/^(Expires\s+)?(\d{1,2})\s+([a-z]{3,9})\b/i, (_, prefix = '', day, month) => `${prefix}${month} ${day}`)
+    .replace(/\bEEST\b/i, 'GMT+3')
+    .replace(/\bEET\b/i, 'GMT+2')
   const iso = source.match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(Z|[+-]\d{2}:?\d{2})?$/i)
   const offer = source.match(/^(?:Expires\s+)?([a-z]{3,9})\s+(\d{1,2})(?:,?\s+(\d{4}))?,?\s+(\d{1,2}):(\d{2})\s*(AM|PM)?(?:\s+(GMT|UTC)(?:([+-])(\d{1,2})(?::?(\d{2}))?)?)?(?=\s|$)(?:\s+(?:Full|Five-hour|Weekly|Fable) (?:limit )?reset)?$/i)
   if (!iso && !offer) return null
@@ -182,6 +219,6 @@ function recommendation(providers, now = Date.now()) {
   return afterReset ?? direct ?? null
 }
 
-const logic = { codexQuota, grokQuota, claudeQuota, countdown, codexResets, activeResets, parseResetExpiry, recommendation }
+const logic = { codexQuota, grokQuota, claudeQuota, countdown, codexResets, activeResets, localResetTime, parseResetExpiry, recommendation }
 if (typeof module === 'object') module.exports = logic
 else globalThis.quotaLogic = logic

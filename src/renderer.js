@@ -1,6 +1,6 @@
 'use strict'
 
-const { recommendation: pickModel, countdown: untilReset, activeResets: availableResets, parseResetExpiry: readExpiry } = globalThis.quotaLogic
+const { recommendation: pickModel, countdown: untilReset, activeResets: availableResets, parseResetExpiry: readExpiry, localResetTime: showLocalTime } = globalThis.quotaLogic
 
 const api = window.agentTimer
 const refreshButton = document.getElementById('refresh')
@@ -9,7 +9,6 @@ const container = document.getElementById('providers')
 const status = document.getElementById('status')
 const title = document.getElementById('recommendation-title')
 const detail = document.getElementById('recommendation-detail')
-const time = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' })
 const clock = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' })
 const percent = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 })
 const appearance = document.getElementById('theme')
@@ -17,7 +16,6 @@ const dialog = document.getElementById('reset-dialog')
 const expiryInput = document.getElementById('reset-expiry')
 const resetError = document.getElementById('reset-error')
 const kinds = { full: 'Full reset', session: 'Five-hour reset', weekly: 'Weekly reset', fable: 'Fable limit reset' }
-const systemDark = matchMedia('(prefers-color-scheme: dark)')
 let savedResets = []
 try {
   const stored = JSON.parse(localStorage.getItem('claude-resets'))
@@ -50,11 +48,12 @@ function meter(window, now) {
   const info = element('div', 'window-info')
   info.append(element('strong', '', window.label))
   const reset = element('small', '', window.reset > now ? 'Resets in ' + untilReset(window.reset, now) : untilReset(window.reset, now))
-  if (window.reset) {
-    reset.title = time.format(window.reset)
-    reset.setAttribute('aria-label', reset.textContent + ' · ' + reset.title)
-  }
   info.append(reset)
+  if (window.reset) {
+    const local = element('time', 'reset-time', showLocalTime(window.reset))
+    local.dateTime = new Date(window.reset).toISOString()
+    info.append(local)
+  }
   card.append(ring, info)
   return card
 }
@@ -82,7 +81,7 @@ function resetBank(provider, now) {
       const item = element('li')
       const text = element('div')
       text.append(element('strong', '', offer.title))
-      const expires = offer.expires === null ? 'No expiry reported' : 'Expires ' + time.format(offer.expires) + ' · ' + untilReset(offer.expires, now) + ' left'
+      const expires = offer.expires === null ? 'No expiry reported' : 'Expires ' + showLocalTime(offer.expires) + ' · ' + untilReset(offer.expires, now) + ' left'
       text.append(element('small', '', expires))
       item.append(text)
       if (provider.id === 'claude') {
@@ -110,19 +109,18 @@ function resetBank(provider, now) {
   return card
 }
 
-function providerIcon(provider) {
-  if (provider.id === 'grok') return element('span', 'monogram', 'G')
+function providerIcon(provider, source) {
+  if (!source) return element('span', 'monogram', provider.name[0])
   const image = element('img', 'provider-icon')
   image.alt = ''
-  const dark = appearance.value === 'dark' || (appearance.value === 'system' && systemDark.matches)
-  image.src = provider.id === 'claude' ? 'icons/claude.png' : dark ? 'icons/codex-dark.png' : 'icons/codex-light.png'
+  image.src = source
   return image
 }
 
 function render() {
   if (!snapshot) return
   const now = Date.now()
-  const { demo, checkedAt, build } = snapshot
+  const { demo, checkedAt, build, icons } = snapshot
   const manual = savedResets.map(entry => ({ ...entry, title: kinds[entry.kind] }))
   const providers = snapshot.providers.map(provider => provider.id === 'claude'
     ? { ...provider, bank: { entries: manual } } : provider)
@@ -145,7 +143,7 @@ function render() {
   container.replaceChildren(...providers.map(provider => {
     const card = element('article', 'provider ' + provider.id)
     const heading = element('header')
-    const mark = providerIcon(provider)
+    const mark = providerIcon(provider, icons?.[provider.id])
     mark.setAttribute('aria-hidden', 'true')
     const identity = element('div')
     identity.append(element('h3', '', provider.name))
@@ -204,7 +202,6 @@ appearance.addEventListener('change', () => {
   localStorage.setItem('theme', appearance.value)
   applyAppearance()
 })
-systemDark.addEventListener('change', applyAppearance)
 applyAppearance()
 
 document.getElementById('add-reset').addEventListener('click', () => {

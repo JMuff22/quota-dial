@@ -1,6 +1,8 @@
 'use strict'
 
 const { app, BrowserWindow, ipcMain, shell } = require('electron')
+const { existsSync } = require('node:fs')
+const { homedir } = require('node:os')
 const { join } = require('node:path')
 const { pathToFileURL } = require('node:url')
 const { readProviders } = require('./providers')
@@ -13,8 +15,19 @@ let window
 let pending
 let previous = []
 let lastRefresh = 0
+let icons = {}
 
 if (!app.requestSingleInstanceLock()) app.quit()
+
+async function installedIcons() {
+  if (process.platform !== 'darwin') return {}
+  const entries = await Promise.all(Object.entries({ codex: 'Codex.app', claude: 'Claude.app' }).map(async ([id, name]) => {
+    const bundle = ['/Applications', join(homedir(), 'Applications')].map(dir => join(dir, name)).find(existsSync)
+    const icon = bundle && await app.getFileIcon(bundle).catch(() => null)
+    return [id, icon && !icon.isEmpty() ? icon.toDataURL() : null]
+  }))
+  return Object.fromEntries(entries)
+}
 
 function widget() {
   window = new BrowserWindow({
@@ -59,7 +72,7 @@ function trusted(event) {
 ipcMain.handle('quota:read', (event) => {
   if (!trusted(event)) return null
   if (pending) return pending
-  if (Date.now() - lastRefresh < 10_000) return { demo, providers: previous, checkedAt: lastRefresh, build }
+  if (Date.now() - lastRefresh < 10_000) return { demo, providers: previous, checkedAt: lastRefresh, build, icons }
   pending = (demo ? Promise.resolve(demoProviders(startedAt)) : readProviders()).then(providers => {
     lastRefresh = Date.now()
     previous = providers.map(provider => {
@@ -69,7 +82,7 @@ ipcMain.handle('quota:read', (event) => {
       }
       return provider
     })
-    return { demo, providers: previous, checkedAt: lastRefresh, build }
+    return { demo, providers: previous, checkedAt: lastRefresh, build, icons }
   }).finally(() => { pending = null })
   return pending
 })
@@ -90,8 +103,9 @@ app.on('second-instance', () => {
   window?.focus()
 })
 
-app.whenReady().then(() => {
-  widget()
+app.whenReady().then(async () => {
+  icons = await installedIcons()
+  if (!window) widget()
   app.on('activate', () => { if (!window) widget() })
 })
 app.on('window-all-closed', () => app.quit())

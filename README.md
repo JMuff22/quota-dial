@@ -1,28 +1,56 @@
 # Agent Timer
 
-Agent Timer is a compact desktop window for AI subscription quotas. Each ring shows the percentage used and a reset countdown. Hover over a countdown for its local date and time. **Pin** keeps the window above other apps. Agent Timer checks quota on launch and every five minutes. Use the refresh button to check sooner.
+Agent Timer is a desktop widget for comparing AI subscription quotas. It shows how much of each provider's allowance you've used, when it resets, and which signed-in model has the most headroom.
 
-On macOS, open the DMG and drag Agent Timer into Applications. The local build uses an ad-hoc signature. On Debian or Ubuntu, use `sudo apt install ./Agent-Timer-0.2.0-amd64.deb`.
+Quota windows show a countdown and the reset's date, time, and time zone on the current device. The app uses UTC timestamps for comparisons and for saved reset offers, so the countdown follows the same instant if you travel or change time zones. Click **Pin** to keep the widget above other windows, or choose **System**, **Light**, or **Dark** in the toolbar.
+
+## Install
+
+- **macOS 13 or later** on Apple Silicon. Open the `.dmg` and drag Agent Timer to Applications. Local release builds are ad-hoc signed and unnotarized.
+- **Debian or Ubuntu desktop** on amd64. Run `sudo apt install ./Agent-Timer-0.2.1-amd64.deb` from the directory containing the package.
+
+Install and sign in to the provider CLIs you want to track. Agent Timer checks at launch and every five minutes while open. The refresh button lets you check sooner.
 
 ## Provider connections
 
-Agent Timer reuses each CLI's existing sign-in and reads quota without sending model prompts.
+| Provider | Setup | Data shown |
+| --- | --- | --- |
+| Codex | Run `codex login` and select ChatGPT | Usage windows and banked resets from the [Codex App Server](https://learn.chatgpt.com/docs/app-server). Some CLI versions report a reset count with fewer expiry rows. |
+| Claude Code | Run `claude auth login` | Usage from the CLI's English `/usage` screen in safe mode. If Claude asks to trust a folder, open Claude Code normally in a folder you trust, then refresh Agent Timer. |
+| Grok Build | Run `grok login` | The included subscription credit pool from the installed CLI. Availability depends on the CLI version and subscription. |
 
-- **Codex** reads usage and earned resets through the local [Codex App Server](https://learn.chatgpt.com/docs/app-server). Sign in with `codex login` and select ChatGPT. The server can return a balance with fewer expiry rows.
-- **Claude Code** reads the English `/usage` screen in the CLI's safe mode. Sign in with `claude auth login`. If Agent Timer reports a trust prompt, open Claude Code normally in a folder you trust, then refresh. Claude publishes one-off offer expirations in [Settings → Usage](https://claude.ai/settings/usage). Click **Add Claude reset** and paste the expiry, for example `Dec 11, 12:00 AM GMT+2`. Remove the entry after redemption.
-- **Grok Build** reads the included subscription-credit pool through the installed Grok CLI. Sign in with `grok login`. The billing extension can vary across CLI versions.
+Claude publishes one-off offer expirations in [Settings → Usage](https://claude.ai/settings/usage). Click **Add Claude reset** and paste an expiry such as `Dec 11, 12:00 AM GMT+2` or `11 Dec, 00:00 EET`. A date without a time zone is taken in the device's local zone. Remove the saved entry after redemption.
 
-The recommendation compares the tightest reported quota window for each model. On a tie it favors an earlier scheduled reset. A banked reset can change the recommendation when it expires within 48 hours or the model is blocked. The app estimates whether the offer would restore at least 30 percentage points in the tightest window and whether that window would reset on its own first. Recommendations that depend on redeeming an offer are conditional. Redeem offers in provider settings.
+Recommendations compare the tightest reported usage window for each available model. Ties favor an earlier scheduled reset. A redeemable offer can change the recommendation if it expires within 48 hours or the model is blocked, and the app estimates it would restore at least 30 percentage points before the relevant window resets on its own. Redeem offers directly in provider settings.
 
-The provider icons are sized from the installed Codex and Claude macOS application assets. They identify the respective products.
+## Privacy
 
-## Builds
+Agent Timer reuses the sign-ins managed by the installed provider CLIs. The app asks those CLIs for quota data and creates no model prompts. Saved Claude offers and interface preferences stay in local Electron storage. Agent Timer has no telemetry or server of its own. On macOS it loads provider icons from the apps installed on the device and otherwise shows letter icons.
 
-Requires Node.js 22.12 or newer. Use `npm ci` and `npm test` for development. Run `npm start -- --demo` for a preview with sample usage.
+## Develop
 
-Release builds require a clean checkout at a tag in the form `vMAJOR.MINOR.PATCH`. The build archives that exact commit, installs from the lockfile, runs the tests, and derives the app and installer version from the tag. Hover over the version in the app footer to see the source commit.
+Install Git, Node.js 22.12 or later, and npm. From the project root:
 
-- On macOS, run `npm run build:mac -- --arm64` for the Apple Silicon DMG.
-- Run `npm run build:linux -- --x64` for the amd64 Debian package.
+```sh
+npm ci
+npm test
+npm start
+```
 
-See the [changelog](CHANGELOG.md) for version history.
+Run `npm start -- --demo` to preview the widget with sample data and no active provider sign-ins.
+
+## Build a release
+
+Release builds require a clean Git checkout at a `vMAJOR.MINOR.PATCH` tag. The build exports that commit's tracked files, installs the locked dependencies, runs the tests, and takes the app and installer version from the tag. Hover over the app footer version to see the source commit.
+
+```sh
+git switch --detach v0.2.1
+# On macOS, using the macOS disk image and signing tools.
+npm run build:mac -- --arm64
+# For an amd64 Debian package.
+npm run build:linux -- --x64
+```
+
+Installers appear in `dist/`. The first build downloads Electron and the packaging tools. On macOS, build on the host rather than in a sandbox that restricts Apple DiskImages. If a user npm configuration causes an `EALLOWSCRIPTS` error during the build, rerun with `npm_config_userconfig=/dev/null`.
+
+See the [changelog](CHANGELOG.md) for release history.

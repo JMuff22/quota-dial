@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.1
+
+- Show the device-local scheduled reset time below each countdown.
+- Preserve reset instants through UTC, including Claude CLI dates with named time zones and copied EET/EEST expiry text.
+- Load provider icons from installed macOS apps and document local development, release builds, and data storage.
+
 ## 0.2.0
 
 - Show individual Codex banked resets and their expiration times when the App Server provides them.

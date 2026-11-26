@@ -141,3 +141,4 @@ dialog .detail { margin: 0 0 4px; }
 .save { background: var(--select); }
 #reset-error { color: var(--red); margin: 0; }
 #reset-error:empty { display: none; }
+.reset-time { display: block; margin-top: 2px; color: var(--muted); font-size: 10px; }
