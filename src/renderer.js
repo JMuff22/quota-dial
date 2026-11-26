@@ -21,18 +21,13 @@ const resetKind = document.getElementById('reset-kind')
 const addReset = document.getElementById('add-reset')
 const reminderLead = document.getElementById('reminder-lead')
 const reminderStatus = document.getElementById('reminder-status')
+const settingsStatus = document.getElementById('settings-status')
 let editingReset = null
 let notifying = false
 let reminderRetryAt = 0
 let delivered = new Map()
-try { delivered = new Map(JSON.parse(localStorage.getItem('reset-reminders-sent') ?? '[]')) } catch {}
 const kinds = { full: 'Full reset', session: 'Five-hour reset', weekly: 'Weekly reset', fable: 'Fable limit reset' }
 let savedResets = []
-try {
-  const stored = JSON.parse(localStorage.getItem('claude-resets'))
-  if (Array.isArray(stored)) savedResets = stored.filter(item =>
-    Object.hasOwn(kinds, item?.kind) && Number.isFinite(item.expires) && Number.isFinite(new Date(item.expires).getTime()))
-} catch {}
 const labels = { live: 'Live', stale: 'Last known', missing: 'CLI missing', 'sign-in': 'Sign-in required', unavailable: 'Unavailable' }
 let snapshot
 let refreshing = false
@@ -90,9 +85,15 @@ function meter(window, now) {
   return card
 }
 
+function updateSettings(patch) {
+  void api.updateSettings(patch).then(saved => {
+    updateText(settingsStatus, saved ? '' : 'Settings could not be saved. Check config/settings.json.')
+  }).catch(() => updateText(settingsStatus, 'Settings could not be saved. Check config/settings.json.'))
+}
+
 function storeResets(entries) {
   savedResets = entries
-  localStorage.setItem('claude-resets', JSON.stringify(entries))
+  updateSettings({ claudeResets: entries })
   render()
 }
 
@@ -180,7 +181,7 @@ async function checkReminders(providers, now, demo) {
       return shown
     }))
     for (const [key, expires] of delivered) if (expires <= now) delivered.delete(key)
-    localStorage.setItem('reset-reminders-sent', JSON.stringify([...delivered]))
+    if (results.includes(true)) updateSettings({ sentReminders: [...delivered] })
     if (results.includes(false)) {
       reminderRetryAt = Date.now() + 5 * 60_000
       if (Number(reminderLead.value)) reminderStatus.textContent = warning + ' Check your system notification settings.'
@@ -290,32 +291,27 @@ async function refresh() {
   }
 }
 
-percentageMode.value = localStorage.getItem('percentage-mode') === 'remaining' ? 'remaining' : 'used'
 percentageMode.addEventListener('change', () => {
-  localStorage.setItem('percentage-mode', percentageMode.value)
+  updateSettings({ percentageMode: percentageMode.value })
   render()
 })
 
-const priorTheme = localStorage.getItem('theme')
-appearance.value = ['light', 'dark'].includes(priorTheme) ? priorTheme : 'system'
 function applyAppearance() {
   document.documentElement.setAttribute('data-theme', appearance.value)
 }
 appearance.addEventListener('change', () => {
-  localStorage.setItem('theme', appearance.value)
+  updateSettings({ theme: appearance.value })
   applyAppearance()
 })
-applyAppearance()
 
-const savedLead = localStorage.getItem('reset-reminder-lead')
-reminderLead.value = ['1', '24'].includes(savedLead) ? savedLead : '0'
+let reminderHours = 0
 function initializeMacReminders() {
   if (api.mac && reminderLead.value !== '0') void api.prepareReminders().catch(() => {})
 }
-initializeMacReminders()
 reminderLead.addEventListener('change', () => {
-  const wasEnabled = Number(localStorage.getItem('reset-reminder-lead')) > 0
-  localStorage.setItem('reset-reminder-lead', reminderLead.value)
+  const wasEnabled = reminderHours > 0
+  reminderHours = Number(reminderLead.value)
+  updateSettings({ reminderLead: reminderHours })
   if (!wasEnabled) initializeMacReminders()
   reminderRetryAt = 0
   updateTimers()
@@ -361,13 +357,11 @@ document.getElementById('reset-form').addEventListener('submit', event => {
 })
 
 document.body.classList.toggle('mac', api.mac)
-let pinned = localStorage.getItem('pinned') === 'true'
-pinButton.setAttribute('aria-pressed', String(pinned))
-api.pin(pinned)
+let pinned = false
 pinButton.addEventListener('click', () => {
   pinned = !pinned
   pinButton.setAttribute('aria-pressed', String(pinned))
-  localStorage.setItem('pinned', String(pinned))
+  updateSettings({ pinned })
   api.pin(pinned)
 })
 refreshButton.addEventListener('click', refresh)
@@ -385,4 +379,40 @@ document.addEventListener('visibilitychange', () => {
   if (!document.hidden) tick()
 })
 setInterval(tick, 15_000)
-refresh()
+
+function legacySettings() {
+  const values = {}
+  try {
+    values.theme = localStorage.getItem('theme')
+    values.percentageMode = localStorage.getItem('percentage-mode')
+    values.reminderLead = Number(localStorage.getItem('reset-reminder-lead'))
+    values.pinned = localStorage.getItem('pinned') === 'true'
+  } catch {}
+  for (const [field, key] of [['claudeResets', 'claude-resets'], ['sentReminders', 'reset-reminders-sent']]) {
+    try { values[field] = JSON.parse(localStorage.getItem(key) ?? '[]') } catch {}
+  }
+  return values
+}
+
+async function initializeSettings() {
+  const controls = [appearance, percentageMode, reminderLead, pinButton, addReset, refreshButton]
+  for (const control of controls) control.disabled = true
+  const result = await api.loadSettings(legacySettings()).catch(() => null)
+  const values = result?.values ?? {}
+  appearance.value = values.theme ?? 'system'
+  applyAppearance()
+  percentageMode.value = values.percentageMode ?? 'used'
+  reminderHours = values.reminderLead ?? 0
+  reminderLead.value = String(reminderHours)
+  savedResets = values.claudeResets ?? []
+  delivered = new Map(values.sentReminders ?? [])
+  pinned = values.pinned === true
+  pinButton.setAttribute('aria-pressed', String(pinned))
+  api.pin(pinned)
+  if (!result?.saved) updateText(settingsStatus, 'Settings could not be loaded or saved. Check config/settings.json.')
+  for (const control of controls) control.disabled = false
+  initializeMacReminders()
+  refresh()
+}
+
+initializeSettings()

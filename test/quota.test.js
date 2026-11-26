@@ -54,7 +54,7 @@ test('countdowns round up and handle long or expired windows', () => {
   assert.equal(countdown(now, now), 'Reset due')
 })
 
-test('usage meters update their number, ring and accessibility labels when display mode changes', () => {
+test('usage meters update their number, ring and accessibility labels when display mode changes', async () => {
   const { readFileSync } = require('node:fs')
   const { createContext, runInContext } = require('node:vm')
   const control = { setAttribute() {}, addEventListener() {} }
@@ -80,7 +80,12 @@ test('usage meters update their number, ring and accessibility labels when displ
     },
     window: { agentTimer: {
       mac: true, pin() {}, read: () => new Promise(() => {}),
-      prepareReminders: async () => { permissionRequests++ }
+      prepareReminders: async () => { permissionRequests++ },
+      loadSettings: async () => ({ values: {}, saved: true }),
+      updateSettings: async patch => {
+        for (const [key, value] of Object.entries(patch)) storage.set(key, value)
+        return true
+      }
     } },
     localStorage: { getItem: key => storage.get(key), setItem: (key, value) => storage.set(key, value) },
     setInterval() {}
@@ -89,6 +94,7 @@ test('usage meters update their number, ring and accessibility labels when displ
   for (const path of ['quota.js', 'renderer.js']) {
     runInContext(readFileSync(require.resolve('../src/' + path), 'utf8'), context, { filename: path })
   }
+  await new Promise(resolve => setImmediate(resolve))
   assert.equal(options.value, 'used')
   assert.equal(getMeter().attrs['aria-valuetext'], '12% used')
   options.value = 'remaining'
@@ -98,7 +104,7 @@ test('usage meters update their number, ring and accessibility labels when displ
   assert.equal(ring.attrs['aria-valuetext'], '88% remaining')
   assert.equal(ring.attrs['aria-valuenow'], '88')
   assert.equal(ring.style.get('--percentage'), 88)
-  assert.equal(storage.get('percentage-mode'), 'remaining')
+  assert.equal(storage.get('percentageMode'), 'remaining')
   const timed = runInContext("meter({ used: 12, label: 'Weekly', reset: 120_000 }, 0)", context)
   const countdownLabel = timed.children[1].children[1]
   assert.equal(countdownLabel.textContent, 'Resets in 2m')

@@ -10,6 +10,7 @@ const { pathToFileURL } = require('node:url')
 const { promisify } = require('node:util')
 const { readProviders } = require('./providers')
 const { localResetTime } = require('./quota')
+const { loadSettings, normalizeSettings, saveSettings } = require('./settings')
 const { version, sourceCommit } = require('../package.json')
 
 const demo = process.argv.includes('--demo')
@@ -21,6 +22,7 @@ let previous = []
 let lastRefresh = 0
 let lastProbe = -Infinity
 let icons = {}
+let settings
 
 if (!app.requestSingleInstanceLock()) app.quit()
 
@@ -91,6 +93,28 @@ function trusted(event) {
   return window?.webContents === event.sender && event.senderFrame?.url === pathToFileURL(page).href &&
     event.senderFrame === event.sender.mainFrame
 }
+
+const settingsFile = () => join(app.getPath('userData'), 'config', 'settings.json')
+
+ipcMain.handle('settings:load', (event, legacy) => {
+  if (!trusted(event)) return null
+  try {
+    settings ??= loadSettings(settingsFile(), legacy)
+    return { values: settings, saved: true }
+  } catch {
+    return { values: normalizeSettings(legacy), saved: false }
+  }
+})
+
+ipcMain.handle('settings:update', (event, patch) => {
+  if (!trusted(event) || !settings || !patch || typeof patch !== 'object' || Array.isArray(patch)) return false
+  try {
+    settings = saveSettings(settingsFile(), { ...settings, ...patch })
+    return true
+  } catch {
+    return false
+  }
+})
 
 ipcMain.handle('quota:read', (event) => {
   if (!trusted(event)) return null

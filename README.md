@@ -7,7 +7,7 @@ Use the selector next to **Usage windows** to show the percentage used or remain
 ## Install
 
 - **macOS 13 or later** on Apple Silicon. Open the `.dmg` and drag Agent Timer to Applications. Local release builds are ad-hoc signed and unnotarized.
-- **Debian or Ubuntu desktop** on amd64. Run `sudo apt install ./Agent-Timer-0.2.5-amd64.deb` from the directory containing the package.
+- **Debian or Ubuntu desktop** on amd64. Run `sudo apt install ./Agent-Timer-0.2.6-amd64.deb` from the directory containing the package.
 
 Install and sign in to the provider CLIs you want to track. Agent Timer checks at launch and every five minutes while open. The refresh button lets you check sooner.
 
@@ -27,7 +27,16 @@ Recommendations compare the tightest reported usage window for each available mo
 
 ## Privacy
 
-Agent Timer reuses the sign-ins managed by the installed provider CLIs. The app asks those CLIs for quota data and creates no model prompts. Saved Claude offers and interface preferences stay in local Electron storage. Agent Timer has no telemetry or server of its own. On macOS it loads provider icons from the apps installed on the device and otherwise shows letter icons.
+Agent Timer reuses the sign-ins managed by the installed provider CLIs. The app asks those CLIs for quota data and creates no model prompts. Saved Claude offers and preferences stay on the device. Agent Timer has no telemetry or server of its own. On macOS it loads provider icons from the apps installed on the device and otherwise shows letter icons.
+
+## Settings backup and migration
+
+Agent Timer keeps its settings outside the app bundle. Upgrading the app in place keeps the same settings file. On the first launch after updating from 0.2.5 or earlier, Agent Timer imports the saved preferences and Claude offers from its existing profile.
+
+- **macOS:** `~/Library/Application Support/Agent Timer/config/settings.json`
+- **Linux:** `~/.config/Agent Timer/config/settings.json` by default, or `$XDG_CONFIG_HOME/Agent Timer/config/settings.json` when set.
+
+To move settings to a different device, quit Agent Timer on both devices and copy the file to the corresponding location. The file includes appearance, quota display mode, pin state, reminder preferences, and Claude offers. Provider sign-ins and system notification permissions are managed separately on each device.
 
 ## Develop
 
@@ -46,7 +55,7 @@ Run `npm start -- --demo` to preview the widget with sample data and no active p
 Release builds require a clean Git checkout at a `vMAJOR.MINOR.PATCH` tag. The build exports that commit's tracked files, installs the locked dependencies, runs the tests, and takes the app and installer version from the tag. Hover over the app footer version to see the source commit.
 
 ```sh
-git switch --detach v0.2.5
+git switch --detach v0.2.6
 # On macOS, using the macOS disk image and signing tools.
 npm run build:mac -- --arm64
 # For an amd64 Debian package.

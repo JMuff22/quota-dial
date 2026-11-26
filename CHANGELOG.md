@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.6
+
+- Save preferences and Claude offers to a versioned settings file that can be backed up or moved.
+- Import preferences and offers from existing installations on first launch.
+
 ## 0.2.5
 
 - Request macOS notification permission when expiry reminders are enabled.
