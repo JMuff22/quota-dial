@@ -4,14 +4,17 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
-  <title>Agent Timer</title>
+  <title>Quota Dial</title>
   <link rel="stylesheet" href="style.css">
   <script src="quota.js" defer></script>
   <script src="renderer.js" defer></script>
 </head>
 <body>
   <header class="titlebar">
-    <span class="wordmark">Agent Timer</span>
+    <div class="brand">
+      <span class="wordmark">Quota Dial</span>
+      <span class="tagline">AI usage and resets at a glance.</span>
+    </div>
     <div class="actions">
       <select id="theme" aria-label="Appearance" title="Appearance">
         <option value="system">System</option>

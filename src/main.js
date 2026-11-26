@@ -11,7 +11,7 @@ const { promisify } = require('node:util')
 const { readProviders } = require('./providers')
 const { localResetTime } = require('./quota')
 const { loadSettings, normalizeSettings, saveSettings } = require('./settings')
-const { version, sourceCommit } = require('../package.json')
+const { productName, version, sourceCommit } = require('../package.json')
 
 const demo = process.argv.includes('--demo')
 const startedAt = Date.now()
@@ -24,6 +24,10 @@ let lastProbe = -Infinity
 let icons = {}
 let settings
 
+// Use the original profile directory so renamed builds find existing preferences.
+if (!app.commandLine.hasSwitch('user-data-dir')) {
+  app.setPath('userData', join(app.getPath('appData'), 'Agent Timer'))
+}
 if (!app.requestSingleInstanceLock()) app.quit()
 
 async function installedIcons() {
@@ -60,7 +64,7 @@ function widget() {
     height: 754,
     minWidth: 380,
     minHeight: 420,
-    title: 'Agent Timer',
+    title: productName,
     backgroundColor: '#f5f4ef',
     icon: join(__dirname, '../assets/icon.png'),
     ...(process.platform === 'darwin' && { titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 17, y: 19 } }),

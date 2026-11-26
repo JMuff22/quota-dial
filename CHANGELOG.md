@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.7
+
+- Rename Agent Timer to Quota Dial and add the tagline “AI usage and resets at a glance.”
+
 ## 0.2.6
 
 - Save preferences and Claude offers to a versioned settings file that can be backed up or moved.

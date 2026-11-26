@@ -1,42 +1,44 @@
-# Agent Timer
+# Quota Dial
 
-Agent Timer is a desktop widget for comparing AI subscription quotas. It shows how much of each provider's allowance you've used, when it resets, and which signed-in model has the most headroom.
+**AI usage and resets at a glance.**
+
+Quota Dial is a desktop widget for comparing AI subscription quotas. It shows how much of each provider's allowance you've used, when it resets, and which signed-in model has the most headroom.
 
 Use the selector next to **Usage windows** to show the percentage used or remaining. Quota windows show a countdown and the reset's date, time, and time zone on the current device. The app uses UTC timestamps for comparisons and for saved reset offers, so the countdown follows the same instant if you travel or change time zones. Click **Pin** to keep the widget above other windows, or choose **System**, **Light**, or **Dark** in the toolbar.
 
 ## Install
 
-- **macOS 13 or later** on Apple Silicon. Open the `.dmg` and drag Agent Timer to Applications. Local release builds are ad-hoc signed and unnotarized.
-- **Debian or Ubuntu desktop** on amd64. Run `sudo apt install ./Agent-Timer-0.2.6-amd64.deb` from the directory containing the package.
+- **macOS 13 or later** on Apple Silicon. Open the `.dmg` and drag Quota Dial to Applications. Local release builds are ad-hoc signed and unnotarized.
+- **Debian or Ubuntu desktop** on amd64. Run `sudo apt install ./Quota-Dial-0.2.7-amd64.deb` from the directory containing the package.
 
-Install and sign in to the provider CLIs you want to track. Agent Timer checks at launch and every five minutes while open. The refresh button lets you check sooner.
+Install and sign in to the provider CLIs you want to track. Quota Dial checks at launch and every five minutes while open. The refresh button lets you check sooner.
 
 ## Provider connections
 
 | Provider | Setup | Data shown |
 | --- | --- | --- |
 | Codex | Run `codex login` and select ChatGPT | Usage windows and banked resets from the [Codex App Server](https://learn.chatgpt.com/docs/app-server). Some CLI versions report a reset count with fewer expiry rows. |
-| Claude Code | Run `claude auth login` | Usage from the CLI's English `/usage` screen in safe mode. If Claude asks to trust a folder, open Claude Code normally in a folder you trust, then refresh Agent Timer. |
+| Claude Code | Run `claude auth login` | Usage from the CLI's English `/usage` screen in safe mode. If Claude asks to trust a folder, open Claude Code normally in a folder you trust, then refresh Quota Dial. |
 | Grok Build | Run `grok login` | The included subscription credit pool from the installed CLI. Availability depends on the CLI version and subscription. |
 
 Claude publishes one-off offer expirations in [Settings → Usage](https://claude.ai/settings/usage). Click **Add Claude reset** and paste an expiry such as `Dec 11, 12:00 AM GMT+2` or `11 Dec, 00:00 EET`. A date without a time zone is taken in the device's local zone. Use **Edit** to fix a saved expiry or reset type. Remove the saved entry after redemption.
 
-**Expiry reminders** are off by default. Choose **1 hour before** or **24 hours before** under **Redeemable resets**. Keep Agent Timer running for reminders. On macOS, allow notifications when prompted after enabling reminders. If you previously declined, allow Agent Timer in System Settings → Notifications. Agent Timer can remind you about saved Claude offers and Codex offers with a reported expiry. The widget also shows when offers are due soon.
+**Expiry reminders** are off by default. Choose **1 hour before** or **24 hours before** under **Redeemable resets**. Keep Quota Dial running for reminders. On macOS, allow notifications when prompted after enabling reminders. If you previously declined, allow Quota Dial in System Settings → Notifications. Quota Dial can remind you about saved Claude offers and Codex offers with a reported expiry. The widget also shows when offers are due soon.
 
 Recommendations compare the tightest reported usage window for each available model. Ties favor an earlier scheduled reset. A redeemable offer can change the recommendation if it expires within 48 hours or the model is blocked, and the app estimates it would restore at least 30 percentage points before the relevant window resets on its own. Redeem offers directly in provider settings.
 
 ## Privacy
 
-Agent Timer reuses the sign-ins managed by the installed provider CLIs. The app asks those CLIs for quota data and creates no model prompts. Saved Claude offers and preferences stay on the device. Agent Timer has no telemetry or server of its own. On macOS it loads provider icons from the apps installed on the device and otherwise shows letter icons.
+Quota Dial reuses the sign-ins managed by the installed provider CLIs. The app asks those CLIs for quota data and creates no model prompts. Saved Claude offers and preferences stay on the device. Quota Dial has no telemetry or server of its own. On macOS it loads provider icons from the apps installed on the device and otherwise shows letter icons.
 
 ## Settings backup and migration
 
-Agent Timer keeps its settings outside the app bundle. Upgrading the app in place keeps the same settings file. On the first launch after updating from 0.2.5 or earlier, Agent Timer imports the saved preferences and Claude offers from its existing profile.
+Quota Dial keeps its settings outside the app bundle, in the original Agent Timer profile. Quit Agent Timer before opening Quota Dial for the first time. On the first launch after updating from 0.2.5 or earlier, Quota Dial imports the saved preferences and Claude offers from its existing profile.
 
 - **macOS:** `~/Library/Application Support/Agent Timer/config/settings.json`
 - **Linux:** `~/.config/Agent Timer/config/settings.json` by default, or `$XDG_CONFIG_HOME/Agent Timer/config/settings.json` when set.
 
-To move settings to a different device, quit Agent Timer on both devices and copy the file to the corresponding location. The file includes appearance, quota display mode, pin state, reminder preferences, and Claude offers. Provider sign-ins and system notification permissions are managed separately on each device.
+To move settings to a different device, quit Quota Dial on both devices and copy the file to the corresponding location. The file includes appearance, quota display mode, pin state, reminder preferences, and Claude offers. Provider sign-ins and system notification permissions are managed separately on each device.
 
 ## Develop
 
@@ -55,7 +57,7 @@ Run `npm start -- --demo` to preview the widget with sample data and no active p
 Release builds require a clean Git checkout at a `vMAJOR.MINOR.PATCH` tag. The build exports that commit's tracked files, installs the locked dependencies, runs the tests, and takes the app and installer version from the tag. Hover over the app footer version to see the source commit.
 
 ```sh
-git switch --detach v0.2.6
+git switch --detach v0.2.7
 # On macOS, using the macOS disk image and signing tools.
 npm run build:mac -- --arm64
 # For an amd64 Debian package.

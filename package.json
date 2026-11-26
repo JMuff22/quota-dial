@@ -1,10 +1,10 @@
 {
   "name": "agent-timer",
-  "productName": "Agent Timer",
+  "productName": "Quota Dial",
   "version": "0.0.0",
   "private": true,
-  "description": "A desktop widget for AI subscription quota and reset windows",
-  "author": "Agent Timer",
+  "description": "AI usage and resets at a glance.",
+  "author": "Quota Dial",
   "main": "src/main.js",
   "scripts": {
     "start": "electron .",
@@ -14,7 +14,7 @@
   },
   "build": {
     "appId": "local.agenttimer.desktop",
-    "artifactName": "Agent-Timer-${version}-${arch}.${ext}",
+    "artifactName": "Quota-Dial-${version}-${arch}.${ext}",
     "files": [
       "src/**/*",
       "assets/icon.png"
@@ -27,7 +27,7 @@
     },
     "linux": {
       "category": "Utility",
-      "maintainer": "Agent Timer",
+      "maintainer": "Quota Dial",
       "target": "deb",
       "extraResources": [
         "README.md"
@@ -45,6 +45,6 @@
   "dependencies": {
     "@xterm/headless": "6.0.0"
   },
-  "homepage": "file:///opt/Agent%20Timer/resources/README.md",
+  "homepage": "file:///opt/Quota%20Dial/resources/README.md",
   "desktopName": "agent-timer.desktop"
 }

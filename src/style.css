@@ -28,13 +28,16 @@ body { margin: 0; font-size: 13px; }
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
   padding: 0 19px;
   -webkit-app-region: drag;
   background: var(--background);
 }
 .mac .titlebar { padding-left: 88px; }
+.brand { display: grid; min-width: 0; gap: 2px; }
+.tagline { color: var(--muted); font-size: 10px; line-height: 1.2; }
 .wordmark { font-weight: 720; font-size: 14px; letter-spacing: -0.02em; }
-.actions { display: flex; gap: 6px; -webkit-app-region: no-drag; }
+.actions { display: flex; flex: none; gap: 6px; -webkit-app-region: no-drag; }
 button, select, input {
   font: inherit;
   background: var(--paper);
