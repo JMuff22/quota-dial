@@ -1,0 +1,50 @@
+{
+  "name": "agent-timer",
+  "productName": "Agent Timer",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A desktop widget for AI subscription quota and reset windows",
+  "author": "Agent Timer",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test",
+    "build:mac": "electron-builder --mac dmg",
+    "build:linux": "electron-builder --linux deb"
+  },
+  "build": {
+    "appId": "local.agenttimer.desktop",
+    "artifactName": "Agent-Timer-${version}-${arch}.${ext}",
+    "files": [
+      "src/**/*",
+      "assets/icon.png"
+    ],
+    "icon": "assets/icon.png",
+    "mac": {
+      "category": "public.app-category.utilities",
+      "identity": "-",
+      "notarize": false
+    },
+    "linux": {
+      "category": "Utility",
+      "maintainer": "Agent Timer",
+      "target": "deb",
+      "extraResources": [
+        "README.md"
+      ],
+      "syncDesktopName": true
+    },
+    "dmg": {
+      "sign": false
+    }
+  },
+  "devDependencies": {
+    "electron": "45.5.0",
+    "electron-builder": "26.18.0"
+  },
+  "dependencies": {
+    "@xterm/headless": "6.0.0"
+  },
+  "homepage": "file:///opt/Agent%20Timer/resources/README.md",
+  "desktopName": "agent-timer.desktop"
+}

@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Agent Timer</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="quota.js" defer></script>
+  <script src="renderer.js" defer></script>
+</head>
+<body>
+  <header class="titlebar">
+    <span class="wordmark">Agent Timer</span>
+    <div class="actions">
+      <button id="pin" aria-label="Keep on top" aria-pressed="false" title="Keep on top">Pin</button>
+      <button id="refresh" aria-label="Refresh quotas" title="Refresh quotas">↻</button>
+    </div>
+  </header>
+  <main>
+    <section class="recommendation" aria-labelledby="suggestion-label">
+      <h1 id="suggestion-label">Recommended next</h1>
+      <div id="recommendation-title">Checking quotas…</div>
+      <p id="recommendation-detail">Connecting to your local AI tools.</p>
+    </section>
+    <section class="usage" aria-labelledby="usage-heading">
+      <header class="section-heading">
+        <h2 id="usage-heading">Usage windows</h2>
+        <span>% of quota used</span>
+      </header>
+      <div id="providers"></div>
+    </section>
+    <footer>
+      <span id="status" role="status">Checking local tools…</span>
+      <span id="mode" hidden>Demo data</span>
+    </footer>
+  </main>
+</body>
+</html>
