@@ -1,6 +1,6 @@
 'use strict'
 
-const { recommendation: pickModel, countdown: untilReset, activeResets: availableResets, parseResetExpiry: readExpiry, localResetTime: showLocalTime } = globalThis.quotaLogic
+const { recommendation: pickModel, countdown: untilReset, activeResets: availableResets, expiryReminders: dueReminders, parseResetExpiry: readExpiry, localResetTime: showLocalTime } = globalThis.quotaLogic
 
 const api = window.agentTimer
 const refreshButton = document.getElementById('refresh')
@@ -16,6 +16,15 @@ const percentageMode = document.getElementById('percentage-mode')
 const dialog = document.getElementById('reset-dialog')
 const expiryInput = document.getElementById('reset-expiry')
 const resetError = document.getElementById('reset-error')
+const resetKind = document.getElementById('reset-kind')
+const addReset = document.getElementById('add-reset')
+const reminderLead = document.getElementById('reminder-lead')
+const reminderStatus = document.getElementById('reminder-status')
+let editingReset = null
+let notifying = false
+let reminderRetryAt = 0
+let delivered = new Map()
+try { delivered = new Map(JSON.parse(localStorage.getItem('reset-reminders-sent') ?? '[]')) } catch {}
 const kinds = { full: 'Full reset', session: 'Five-hour reset', weekly: 'Weekly reset', fable: 'Fable limit reset' }
 let savedResets = []
 try {
@@ -90,14 +99,20 @@ function resetBank(provider, now) {
       text.append(element('small', '', expires))
       item.append(text)
       if (provider.id === 'claude') {
+        const actions = element('div', 'offer-actions')
+        const edit = element('button', 'inline-button', 'Edit')
+        edit.type = 'button'
+        edit.setAttribute('aria-label', 'Edit ' + offer.title + ' · ' + expires)
+        edit.addEventListener('click', () => openResetDialog(offer))
         const remove = element('button', 'inline-button', 'Remove')
         remove.type = 'button'
         remove.setAttribute('aria-label', 'Remove ' + offer.title + ' · ' + expires)
         remove.addEventListener('click', () => {
-          document.getElementById('add-reset').focus()
+          addReset.focus()
           storeResets(savedResets.filter(entry => entry.id !== offer.id))
         })
-        item.append(remove)
+        actions.append(edit, remove)
+        item.append(actions)
       }
       list.append(item)
     }
@@ -122,6 +137,35 @@ function providerIcon(provider, source) {
   return image
 }
 
+async function checkReminders(providers, now, demo) {
+  const hours = Number(reminderLead.value)
+  const upcoming = dueReminders(providers, hours, now)
+  const warning = upcoming.length ? upcoming.length + (upcoming.length === 1 ? ' reset expires soon.' : ' resets expire soon.') : ''
+  const message = warning && reminderRetryAt > now ? warning + ' Check your system notification settings.' : warning
+  if (reminderStatus.textContent !== message) reminderStatus.textContent = message
+  if (demo || notifying || !upcoming.length || reminderRetryAt > now) return
+  const pending = dueReminders(providers, hours, now, delivered)
+  if (!pending.length) return
+
+  notifying = true
+  try {
+    const results = await Promise.all(Object.entries(Object.groupBy(pending, entry => entry.provider)).map(async ([provider, entries]) => {
+      const expires = Math.min(...entries.map(entry => entry.expires))
+      const shown = await api.remind(provider, entries.length, expires).catch(() => false)
+      if (shown) for (const entry of entries) delivered.set(entry.key, entry.expires)
+      return shown
+    }))
+    for (const [key, expires] of delivered) if (expires <= now) delivered.delete(key)
+    localStorage.setItem('reset-reminders-sent', JSON.stringify([...delivered]))
+    if (results.includes(false)) {
+      reminderRetryAt = Date.now() + 5 * 60_000
+      if (Number(reminderLead.value)) reminderStatus.textContent = warning + ' Check your system notification settings.'
+    }
+  } finally {
+    notifying = false
+  }
+}
+
 function render() {
   if (!snapshot) return
   const now = Date.now()
@@ -129,6 +173,7 @@ function render() {
   const manual = savedResets.map(entry => ({ ...entry, title: kinds[entry.kind] }))
   const providers = snapshot.providers.map(provider => provider.id === 'claude'
     ? { ...provider, bank: { entries: manual } } : provider)
+  void checkReminders(providers, now, demo)
   const pick = pickModel(providers, now)
   title.textContent = pick ? providers.find(item => item.id === pick.id).name + ' · ' + pick.model : 'No recommendation yet'
   if (pick?.offer) {
@@ -215,12 +260,29 @@ appearance.addEventListener('change', () => {
 })
 applyAppearance()
 
-document.getElementById('add-reset').addEventListener('click', () => {
+const savedLead = localStorage.getItem('reset-reminder-lead')
+reminderLead.value = ['1', '24'].includes(savedLead) ? savedLead : '0'
+reminderLead.addEventListener('change', () => {
+  localStorage.setItem('reset-reminder-lead', reminderLead.value)
+  reminderRetryAt = 0
+  render()
+})
+
+function openResetDialog(offer = null) {
+  editingReset = offer?.id ?? null
+  document.getElementById('add-heading').textContent = offer ? 'Edit Claude reset' : 'Add a Claude reset'
+  resetKind.value = offer?.kind ?? 'full'
   expiryInput.value = ''
+  if (offer) {
+    const date = new Date(offer.expires)
+    const local = new Date(offer.expires - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16)
+    expiryInput.value = local + date.toTimeString().match(/GMT([+-]\d{4})/)[1]
+  }
   resetError.textContent = ''
   dialog.showModal()
   expiryInput.focus()
-})
+}
+addReset.addEventListener('click', () => openResetDialog())
 document.getElementById('cancel-reset').addEventListener('click', () => dialog.close())
 document.getElementById('claude-usage').addEventListener('click', () => api.usage('claude'))
 document.getElementById('reset-form').addEventListener('submit', event => {
@@ -231,15 +293,18 @@ document.getElementById('reset-form').addEventListener('submit', event => {
     expiryInput.focus()
     return
   }
-  const kind = document.getElementById('reset-kind').value
+  const kind = resetKind.value
   if (!Object.hasOwn(kinds, kind)) return
   const entries = availableResets(savedResets)
-  if (entries.length >= 50) {
+  if (editingReset === null && entries.length >= 50) {
     resetError.textContent = 'Remove an existing reset before adding another.'
     return
   }
-  storeResets([...entries, { id: crypto.randomUUID(), kind, expires: date }])
+  const updated = { id: editingReset ?? crypto.randomUUID(), kind, expires: date }
+  const other = entries.filter(offer => offer.id !== updated.id)
   dialog.close()
+  addReset.focus()
+  storeResets([...other, updated])
 })
 
 document.body.classList.toggle('mac', api.mac)

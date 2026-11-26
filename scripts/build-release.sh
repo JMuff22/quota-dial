@@ -15,12 +15,16 @@ if [ -n "$(git status --porcelain)" ]; then
   echo 'Release builds require a clean Git checkout.' >&2
   exit 1
 fi
-tag=$(git describe --tags --exact-match --match 'v[0-9]*' HEAD 2>/dev/null || true)
+tag=${AGENT_TIMER_RELEASE_TAG:-$(git describe --tags --exact-match --match 'v[0-9]*' HEAD 2>/dev/null || true)}
 if ! printf '%s\n' "$tag" | grep -Eq '^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'; then
   echo 'Check out a release tag such as v0.2.0 before building.' >&2
   exit 1
 fi
-commit=$(git rev-parse "$tag^{commit}")
+commit=$(git rev-parse --verify --quiet "refs/tags/$tag^{commit}" || true)
+if [ "$commit" != "$(git rev-parse HEAD)" ]; then
+  echo "The release tag $tag must point to the checked-out commit." >&2
+  exit 1
+fi
 
 mkdir -p "$root/.release"
 stage=$(mktemp -d "$root/.release/build.XXXXXX")
@@ -44,4 +48,4 @@ JS
 echo "Building $tag from $commit"
 npm ci
 npm test
-./node_modules/.bin/electron-builder "--$platform" "$target" "$@" "--config.directories.output=$root/dist"
+./node_modules/.bin/electron-builder "--$platform" "$target" --publish never "$@" "--config.directories.output=$root/dist"

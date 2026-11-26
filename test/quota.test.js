@@ -154,3 +154,24 @@ test('the saved Claude reset keeps its UTC instant when displayed in another zon
   assert.equal(localResetTime(expiry, 'Europe/Helsinki', 'en-GB'), '11 Dec, 00:00 EET')
   assert.equal(localResetTime(expiry, 'UTC', 'en-GB'), '10 Dec, 22:00 UTC')
 })
+
+test('expiry reminders are opt-in, current and deduplicated by offer and expiry', () => {
+  const { expiryReminders } = require('../src/quota')
+  const offer = (id, expires) => ({ id, expires })
+  const bank = (id, state, ...entries) => ({ id, state, bank: { entries } })
+  const providers = [
+    bank('codex', 'live', offer('a', now + 60_000), offer('b', now + 60_000),
+      offer('c', now + 7_200_000), offer('expired', now), offer('unknown', null)),
+    bank('grok', 'stale', offer('stale', now + 60_000)),
+    bank('claude', 'missing', offer('saved', now + 120_000))
+  ]
+  assert.deepEqual(expiryReminders(providers, 0, now), [])
+  const withinHour = expiryReminders(providers, 1, now)
+  assert.deepEqual(withinHour.map(entry => entry.provider), ['codex', 'codex', 'claude'])
+  assert.equal(new Set(withinHour.map(entry => entry.key)).size, 3)
+  const delivered = new Map(withinHour.map(entry => [entry.key, entry.expires]))
+  assert.equal(expiryReminders(providers, 1, now, delivered).length, 0)
+  assert.equal(expiryReminders(providers, 24, now, delivered).length, 1)
+  const changed = [bank('claude', 'missing', offer('saved', now + 180_000))]
+  assert.equal(expiryReminders(changed, 1, now, delivered).length, 1)
+})

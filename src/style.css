@@ -142,3 +142,7 @@ dialog .detail { margin: 0 0 4px; }
 #reset-error { color: var(--red); margin: 0; }
 #reset-error:empty { display: none; }
 .reset-time { display: block; margin-top: 2px; color: var(--muted); font-size: 10px; }
+.offer-actions { display: flex; gap: 10px; }
+.reminder-settings { display: flex; justify-content: space-between; align-items: center; margin: 0 1px 8px; font-size: 11px; }
+#reminder-status { margin: 0 1px 8px; }
+#reminder-status:empty { display: none; }

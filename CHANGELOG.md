@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.3
+
+- Add opt-in desktop reminders for expiring redeemable resets.
+- Edit saved Claude reset types and expiration dates in place.
+- Test branch changes and build tagged DMG and Debian artifacts with GitHub Actions.
+
 ## 0.2.2
 
 - Add a saved choice between used and remaining percentages in quota rings.

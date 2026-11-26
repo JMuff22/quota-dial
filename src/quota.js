@@ -132,6 +132,7 @@ function codexResets(result) {
     .filter(credit => credit?.status === 'available')
     .slice(0, bank.availableCount)
     .map(credit => ({
+      id: typeof credit.id === 'string' ? credit.id : null,
       title: typeof credit.title === 'string' && credit.title.trim() ? credit.title.trim().slice(0, 80) :
         credit.resetType === 'codexRateLimits' ? 'Full reset' : 'Banked reset',
       kind: credit.resetType === 'codexRateLimits' ? 'full' : null,
@@ -144,6 +145,17 @@ function codexResets(result) {
 function activeResets(entries = [], now = Date.now()) {
   return entries.filter(entry => entry.expires === null || entry.expires > now)
     .toSorted((a, b) => (a.expires ?? Infinity) - (b.expires ?? Infinity))
+}
+
+function expiryReminders(providers, hours, now, delivered = new Map()) {
+  if (hours !== 1 && hours !== 24) return []
+  return providers
+    .filter(provider => provider.id === 'claude' || (provider.id === 'codex' && provider.state === 'live'))
+    .flatMap(provider => (provider.bank?.entries ?? []).flatMap(offer => {
+      if (!Number.isFinite(offer.expires) || offer.expires <= now || offer.expires > now + hours * HOUR) return []
+      const key = JSON.stringify([provider.id, offer.id ?? offer.title, offer.expires])
+      return delivered.has(key) ? [] : [{ provider: provider.id, expires: offer.expires, key }]
+    }))
 }
 
 function localResetTime(epoch, timeZone, locale) {
@@ -219,6 +231,6 @@ function recommendation(providers, now = Date.now()) {
   return afterReset ?? direct ?? null
 }
 
-const logic = { codexQuota, grokQuota, claudeQuota, countdown, codexResets, activeResets, localResetTime, parseResetExpiry, recommendation }
+const logic = { codexQuota, grokQuota, claudeQuota, countdown, codexResets, activeResets, expiryReminders, localResetTime, parseResetExpiry, recommendation }
 if (typeof module === 'object') module.exports = logic
 else globalThis.quotaLogic = logic

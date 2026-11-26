@@ -1,6 +1,6 @@
 'use strict'
 
-const { app, BrowserWindow, ipcMain, nativeImage, shell } = require('electron')
+const { app, BrowserWindow, ipcMain, nativeImage, Notification, shell } = require('electron')
 const { execFile } = require('node:child_process')
 const { existsSync } = require('node:fs')
 const { mkdtemp, rm } = require('node:fs/promises')
@@ -9,6 +9,7 @@ const { join } = require('node:path')
 const { pathToFileURL } = require('node:url')
 const { promisify } = require('node:util')
 const { readProviders } = require('./providers')
+const { localResetTime } = require('./quota')
 const { version, sourceCommit } = require('../package.json')
 
 const demo = process.argv.includes('--demo')
@@ -116,6 +117,30 @@ ipcMain.handle('usage:open', (event, provider) => {
   if (!trusted(event)) return
   if (provider === 'claude') return shell.openExternal('https://claude.ai/settings/usage')
   if (provider === 'codex') return shell.openExternal('https://chatgpt.com/codex/settings/usage')
+})
+
+ipcMain.handle('reset:remind', (event, provider, count, expires) => {
+  const name = provider === 'codex' ? 'Codex' : provider === 'claude' ? 'Claude Code' : null
+  const now = Date.now()
+  if (!trusted(event) || demo || !name || !Number.isSafeInteger(count) || count < 1 ||
+      !Number.isFinite(expires) || expires <= now || expires > now + 86_400_000 || !Notification.isSupported()) return false
+  const notification = new Notification({
+    title: name + ' reset reminder',
+    body: count === 1 ? 'A redeemable reset expires ' + localResetTime(expires) + '.' :
+      count + ' redeemable resets expire soon. The first expires ' + localResetTime(expires) + '.',
+    icon: join(__dirname, '../assets/icon.png')
+  })
+  notification.once('click', () => window?.show())
+  return new Promise(resolve => {
+    const timer = setTimeout(() => resolve(false), 5000)
+    function finish(shown) {
+      clearTimeout(timer)
+      resolve(shown)
+    }
+    notification.once('show', () => finish(true))
+    notification.once('failed', () => finish(false))
+    notification.show()
+  })
 })
 
 app.on('second-instance', () => {

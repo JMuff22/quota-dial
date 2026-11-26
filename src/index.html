@@ -43,6 +43,15 @@
         <h2 id="reset-heading">Redeemable resets</h2>
         <button type="button" id="add-reset" class="text-button">Add Claude reset</button>
       </header>
+      <div class="reminder-settings">
+        <label for="reminder-lead">Expiry reminders</label>
+        <select id="reminder-lead">
+          <option value="0">Off</option>
+          <option value="1">1 hour before</option>
+          <option value="24">24 hours before</option>
+        </select>
+      </div>
+      <p id="reminder-status" class="detail" role="status"></p>
       <div id="banks"></div>
     </section>
     <footer>
