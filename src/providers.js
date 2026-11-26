@@ -255,6 +255,13 @@ async function readProvider({ id, name, executable, probe, login }) {
   }
 }
 
-const readProviders = () => Promise.all(providers.map(readProvider))
+async function readProviders() {
+  const [codex, claude, grok] = providers
+  // Avoid running the two memory-heavy CLI probes at the same time.
+  const grokResult = readProvider(grok)
+  const codexResult = await readProvider(codex)
+  const claudeResult = await readProvider(claude)
+  return [codexResult, claudeResult, await grokResult]
+}
 
 module.exports = { readProviders }

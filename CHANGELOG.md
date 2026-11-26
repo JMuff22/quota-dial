@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.4
+
+- Update countdown labels in place and skip visual timer updates while the window is hidden.
+- Avoid repeatedly polling an elapsed quota window and stagger heavy provider checks to reduce peak memory.
+
 ## 0.2.3
 
 - Add opt-in desktop reminders for expiring redeemable resets.

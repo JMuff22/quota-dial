@@ -125,6 +125,12 @@ function countdown(reset, now = Date.now()) {
   return parts.slice(0, 2).join(' ')
 }
 
+function quotaRefreshDue({ providers, checkedAt }, now) {
+  const age = now - checkedAt
+  return age < 0 || age >= 5 * MINUTE || (age >= MINUTE && providers.some(provider =>
+    provider.state === 'live' && provider.windows.some(window => window.reset > checkedAt && window.reset <= now)))
+}
+
 function codexResets(result) {
   const bank = result?.rateLimitResetCredits
   if (!Number.isSafeInteger(bank?.availableCount) || bank.availableCount < 0) return null
@@ -231,6 +237,6 @@ function recommendation(providers, now = Date.now()) {
   return afterReset ?? direct ?? null
 }
 
-const logic = { codexQuota, grokQuota, claudeQuota, countdown, codexResets, activeResets, expiryReminders, localResetTime, parseResetExpiry, recommendation }
+const logic = { codexQuota, grokQuota, claudeQuota, countdown, quotaRefreshDue, codexResets, activeResets, expiryReminders, localResetTime, parseResetExpiry, recommendation }
 if (typeof module === 'object') module.exports = logic
 else globalThis.quotaLogic = logic

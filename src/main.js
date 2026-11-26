@@ -19,6 +19,7 @@ let window
 let pending
 let previous = []
 let lastRefresh = 0
+let lastProbe = -Infinity
 let icons = {}
 
 if (!app.requestSingleInstanceLock()) app.quit()
@@ -94,9 +95,10 @@ function trusted(event) {
 ipcMain.handle('quota:read', (event) => {
   if (!trusted(event)) return null
   if (pending) return pending
-  if (Date.now() - lastRefresh < 10_000) return { demo, providers: previous, checkedAt: lastRefresh, build, icons }
+  if (performance.now() - lastProbe < 10_000) return { demo, providers: previous, checkedAt: lastRefresh, build, icons }
   pending = (demo ? Promise.resolve(demoProviders(startedAt)) : readProviders()).then(providers => {
     lastRefresh = Date.now()
+    lastProbe = performance.now()
     previous = providers.map(provider => {
       const cached = previous.find(item => item.id === provider.id && (item.windows.length || item.bank))
       if (provider.state === 'unavailable' && cached) {

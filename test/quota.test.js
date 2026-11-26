@@ -65,6 +65,7 @@ test('usage meters update their number, ring and accessibility labels when displ
       getElementById: id => id === 'percentage-mode' ? options : control,
       body: { classList: { toggle() {} } },
       documentElement: control,
+      addEventListener() {},
       createElement() {
         const style = new Map()
         style.setProperty = style.set.bind(style)
@@ -93,6 +94,11 @@ test('usage meters update their number, ring and accessibility labels when displ
   assert.equal(ring.attrs['aria-valuenow'], '88')
   assert.equal(ring.style.get('--percentage'), 88)
   assert.equal(storage.get('percentage-mode'), 'remaining')
+  const timed = runInContext("meter({ used: 12, label: 'Weekly', reset: 120_000 }, 0)", context)
+  const countdownLabel = timed.children[1].children[1]
+  assert.equal(countdownLabel.textContent, 'Resets in 2m')
+  runInContext('updateCountdowns(60_000)', context)
+  assert.equal(countdownLabel.textContent, 'Resets in 1m')
 })
 
 test('banked Codex resets preserve each expiry and disclose missing rows', () => {
@@ -174,4 +180,14 @@ test('expiry reminders are opt-in, current and deduplicated by offer and expiry'
   assert.equal(expiryReminders(providers, 24, now, delivered).length, 1)
   const changed = [bank('claude', 'missing', offer('saved', now + 180_000))]
   assert.equal(expiryReminders(changed, 1, now, delivered).length, 1)
+})
+
+test('an overdue quota reset triggers one early check, then returns to the five-minute cadence', () => {
+  const { quotaRefreshDue } = require('../src/quota')
+  const providers = [{ state: 'live', windows: [{ reset: 90_000 }] }]
+  assert.equal(quotaRefreshDue({ providers, checkedAt: 0 }, 89_999), false)
+  assert.equal(quotaRefreshDue({ providers, checkedAt: 0 }, 90_000), true)
+  assert.equal(quotaRefreshDue({ providers, checkedAt: 90_001 }, 150_001), false)
+  assert.equal(quotaRefreshDue({ providers, checkedAt: 90_001 }, 390_001), true)
+  assert.equal(quotaRefreshDue({ providers, checkedAt: 90_001 }, 89_999), true)
 })

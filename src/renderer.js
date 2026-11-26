@@ -1,11 +1,12 @@
 'use strict'
 
-const { recommendation: pickModel, countdown: untilReset, activeResets: availableResets, expiryReminders: dueReminders, parseResetExpiry: readExpiry, localResetTime: showLocalTime } = globalThis.quotaLogic
+const { recommendation: pickModel, countdown: untilReset, activeResets: availableResets, quotaRefreshDue: shouldRefresh, expiryReminders: dueReminders, parseResetExpiry: readExpiry, localResetTime: showLocalTime } = globalThis.quotaLogic
 
 const api = window.agentTimer
 const refreshButton = document.getElementById('refresh')
 const pinButton = document.getElementById('pin')
 const container = document.getElementById('providers')
+const banks = document.getElementById('banks')
 const status = document.getElementById('status')
 const title = document.getElementById('recommendation-title')
 const detail = document.getElementById('recommendation-detail')
@@ -35,12 +36,27 @@ try {
 const labels = { live: 'Live', stale: 'Last known', missing: 'CLI missing', 'sign-in': 'Sign-in required', unavailable: 'Unavailable' }
 let snapshot
 let refreshing = false
+let viewProviders = []
+let usageCountdowns = []
+let bankCountdowns = []
+let nextBankExpiry = Infinity
+let banksDirty = false
 
 function element(tag, className, text) {
   const node = document.createElement(tag)
   if (className) node.className = className
   if (text) node.textContent = text
   return node
+}
+
+function updateText(node, value) {
+  if (node.textContent !== value) node.textContent = value
+}
+
+function updateCountdowns(now) {
+  for (const timers of [usageCountdowns, bankCountdowns]) {
+    for (const { node, display } of timers) updateText(node, display(now))
+  }
 }
 
 function meter(window, now) {
@@ -61,9 +77,11 @@ function meter(window, now) {
   ring.append(element('span', '', display))
   const info = element('div', 'window-info')
   info.append(element('strong', '', window.label))
-  const reset = element('small', '', window.reset > now ? 'Resets in ' + untilReset(window.reset, now) : untilReset(window.reset, now))
+  const displayReset = time => window.reset > time ? 'Resets in ' + untilReset(window.reset, time) : untilReset(window.reset, time)
+  const reset = element('small', '', displayReset(now))
   info.append(reset)
   if (window.reset) {
+    usageCountdowns.push({ node: reset, display: displayReset })
     const local = element('time', 'reset-time', showLocalTime(window.reset))
     local.dateTime = new Date(window.reset).toISOString()
     info.append(local)
@@ -95,8 +113,14 @@ function resetBank(provider, now) {
       const item = element('li')
       const text = element('div')
       text.append(element('strong', '', offer.title))
-      const expires = offer.expires === null ? 'No expiry reported' : 'Expires ' + showLocalTime(offer.expires) + ' · ' + untilReset(offer.expires, now) + ' left'
-      text.append(element('small', '', expires))
+      const expires = offer.expires === null ? 'No expiry reported' : 'Expires ' + showLocalTime(offer.expires)
+      const display = time => offer.expires <= time ? 'Expired · ' + expires : expires + ' · ' + untilReset(offer.expires, time) + ' left'
+      const caption = element('small', '', offer.expires === null ? expires : display(now))
+      if (offer.expires !== null) {
+        bankCountdowns.push({ node: caption, display })
+        nextBankExpiry = Math.min(nextBankExpiry, offer.expires)
+      }
+      text.append(caption)
       item.append(text)
       if (provider.id === 'claude') {
         const actions = element('div', 'offer-actions')
@@ -166,31 +190,56 @@ async function checkReminders(providers, now, demo) {
   }
 }
 
+function renderBanks(now) {
+  if (banks.contains(document.activeElement)) {
+    banksDirty = true
+    return
+  }
+  bankCountdowns = []
+  nextBankExpiry = Infinity
+  banks.replaceChildren(...viewProviders.filter(provider => provider.id !== 'grok').map(provider => resetBank(provider, now)))
+  banksDirty = false
+}
+
+function updateRecommendation(now) {
+  const pick = pickModel(viewProviders, now)
+  updateText(title, pick ? viewProviders.find(item => item.id === pick.id).name + ' · ' + pick.model : 'No recommendation yet')
+  let explanation
+  if (pick?.offer) {
+    const expires = pick.offer.expires === null ? '.' : ' before it expires in ' + untilReset(pick.offer.expires, now) + '.'
+    explanation = 'If you redeem the ' + pick.offer.title.toLowerCase() + expires +
+      (pick.afterUsed === 0 ? ' It could restore your tightest window in full.' :
+        ' Estimated tightest window after redemption: ' + percent.format(100 - pick.afterUsed) + '% left.')
+  } else if (pick) {
+    const remaining = percent.format(100 - pick.used) + '% left in its tightest window (' + pick.window + ').'
+    explanation = remaining + (pick.reset ? ' Resets in ' + untilReset(pick.reset, now) + '.' : '')
+  } else {
+    explanation = viewProviders.some(item => item.state === 'live')
+      ? 'No reported model has current quota headroom.'
+      : 'Connect a signed-in CLI to compare quota headroom.'
+  }
+  updateText(detail, explanation)
+}
+
+function updateTimers() {
+  if (!snapshot) return
+  const now = Date.now()
+  if (banksDirty || now >= nextBankExpiry) renderBanks(now)
+  updateCountdowns(now)
+  updateRecommendation(now)
+  void checkReminders(viewProviders, now, snapshot.demo)
+}
+
 function render() {
   if (!snapshot) return
   const now = Date.now()
   const { demo, checkedAt, build, icons } = snapshot
   const manual = savedResets.map(entry => ({ ...entry, title: kinds[entry.kind] }))
-  const providers = snapshot.providers.map(provider => provider.id === 'claude'
+  viewProviders = snapshot.providers.map(provider => provider.id === 'claude'
     ? { ...provider, bank: { entries: manual } } : provider)
-  void checkReminders(providers, now, demo)
-  const pick = pickModel(providers, now)
-  title.textContent = pick ? providers.find(item => item.id === pick.id).name + ' · ' + pick.model : 'No recommendation yet'
-  if (pick?.offer) {
-    const expires = pick.offer.expires === null ? '.' : ' before it expires in ' + untilReset(pick.offer.expires, now) + '.'
-    detail.textContent = 'If you redeem the ' + pick.offer.title.toLowerCase() + expires +
-      (pick.afterUsed === 0 ? ' It could restore your tightest window in full.' :
-        ' Estimated tightest window after redemption: ' + percent.format(100 - pick.afterUsed) + '% left.')
-  } else if (pick) {
-    const remaining = percent.format(100 - pick.used) + '% left in its tightest window (' + pick.window + ').'
-    detail.textContent = remaining + (pick.reset ? ' Resets in ' + untilReset(pick.reset, now) + '.' : '')
-  } else {
-    detail.textContent = providers.some(item => item.state === 'live')
-      ? 'No reported model has current quota headroom.'
-      : 'Connect a signed-in CLI to compare quota headroom.'
-  }
+  usageCountdowns = []
 
-  container.replaceChildren(...providers.map(provider => {
+  container.replaceChildren(...viewProviders.map(provider => {
     const card = element('article', 'provider ' + provider.id)
     const heading = element('header')
     const mark = providerIcon(provider, icons?.[provider.id])
@@ -212,9 +261,8 @@ function render() {
     }
     return card
   }))
-  const banks = document.getElementById('banks')
-  const focused = banks.contains(document.activeElement)
-  if (!focused) banks.replaceChildren(...providers.filter(provider => provider.id !== 'grok').map(provider => resetBank(provider, now)))
+  banksDirty = true
+  updateTimers()
   const buildLabel = document.getElementById('build')
   buildLabel.textContent = build ? 'v' + build.version : ''
   buildLabel.title = build ? 'Git commit ' + build.sourceCommit : ''
@@ -252,7 +300,6 @@ const priorTheme = localStorage.getItem('theme')
 appearance.value = ['light', 'dark'].includes(priorTheme) ? priorTheme : 'system'
 function applyAppearance() {
   document.documentElement.setAttribute('data-theme', appearance.value)
-  render()
 }
 appearance.addEventListener('change', () => {
   localStorage.setItem('theme', appearance.value)
@@ -265,7 +312,7 @@ reminderLead.value = ['1', '24'].includes(savedLead) ? savedLead : '0'
 reminderLead.addEventListener('change', () => {
   localStorage.setItem('reset-reminder-lead', reminderLead.value)
   reminderRetryAt = 0
-  render()
+  updateTimers()
 })
 
 function openResetDialog(offer = null) {
@@ -318,9 +365,18 @@ pinButton.addEventListener('click', () => {
   api.pin(pinned)
 })
 refreshButton.addEventListener('click', refresh)
-setInterval(() => {
-  render()
-  const due = snapshot?.providers.some(item => item.state === 'live' && item.windows.some(window => window.reset && window.reset <= Date.now()))
-  if (snapshot && Date.now() - snapshot.checkedAt > (due ? 60_000 : 300_000)) refresh()
-}, 15_000)
+banks.addEventListener('focusout', () => queueMicrotask(() => {
+  if (banksDirty) renderBanks(Date.now())
+}))
+function tick() {
+  if (!snapshot) return
+  const now = Date.now()
+  if (document.hidden) void checkReminders(viewProviders, now, snapshot.demo)
+  else updateTimers()
+  if (shouldRefresh(snapshot, now)) refresh()
+}
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) tick()
+})
+setInterval(tick, 15_000)
 refresh()
