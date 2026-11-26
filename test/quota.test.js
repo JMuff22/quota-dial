@@ -54,19 +54,45 @@ test('countdowns round up and handle long or expired windows', () => {
   assert.equal(countdown(now, now), 'Reset due')
 })
 
-test('browser scripts initialize in the same global scope', () => {
+test('usage meters update their number, ring and accessibility labels when display mode changes', () => {
   const { readFileSync } = require('node:fs')
   const { createContext, runInContext } = require('node:vm')
   const control = { setAttribute() {}, addEventListener() {} }
+  const options = { addEventListener(event, listener) { this[event] = listener } }
+  const storage = new Map()
   const context = createContext({
-    document: { getElementById: () => control, body: { classList: { toggle() {} } }, documentElement: control },
+    document: {
+      getElementById: id => id === 'percentage-mode' ? options : control,
+      body: { classList: { toggle() {} } },
+      documentElement: control,
+      createElement() {
+        const style = new Map()
+        style.setProperty = style.set.bind(style)
+        return {
+          attrs: {}, children: [], style,
+          setAttribute(key, value) { this.attrs[key] = String(value) },
+          append(...children) { this.children.push(...children) }
+        }
+      }
+    },
     window: { agentTimer: { pin() {}, read: () => new Promise(() => {}) } },
-    localStorage: { getItem: () => null },
+    localStorage: { getItem: key => storage.get(key), setItem: (key, value) => storage.set(key, value) },
     setInterval() {}
   })
+  const getMeter = () => runInContext("meter({ used: 12, label: 'Weekly' }, 0).children[0]", context)
   for (const path of ['quota.js', 'renderer.js']) {
     runInContext(readFileSync(require.resolve('../src/' + path), 'utf8'), context, { filename: path })
   }
+  assert.equal(options.value, 'used')
+  assert.equal(getMeter().attrs['aria-valuetext'], '12% used')
+  options.value = 'remaining'
+  options.change()
+  const ring = getMeter()
+  assert.equal(ring.children[0].textContent, '88%')
+  assert.equal(ring.attrs['aria-valuetext'], '88% remaining')
+  assert.equal(ring.attrs['aria-valuenow'], '88')
+  assert.equal(ring.style.get('--percentage'), 88)
+  assert.equal(storage.get('percentage-mode'), 'remaining')
 })
 
 test('banked Codex resets preserve each expiry and disclose missing rows', () => {

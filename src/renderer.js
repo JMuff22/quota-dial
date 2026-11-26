@@ -12,6 +12,7 @@ const detail = document.getElementById('recommendation-detail')
 const clock = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' })
 const percent = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 })
 const appearance = document.getElementById('theme')
+const percentageMode = document.getElementById('percentage-mode')
 const dialog = document.getElementById('reset-dialog')
 const expiryInput = document.getElementById('reset-expiry')
 const resetError = document.getElementById('reset-error')
@@ -36,15 +37,19 @@ function element(tag, className, text) {
 function meter(window, now) {
   const card = element('div', 'window')
   const ring = element('div', 'ring')
+  const remaining = percentageMode.value === 'remaining'
+  const value = remaining ? 100 - window.used : window.used
+  const mode = remaining ? 'remaining' : 'used'
+  const display = percent.format(value) + '%'
   ring.setAttribute('role', 'meter')
-  ring.setAttribute('aria-label', window.label + ' quota used')
+  ring.setAttribute('aria-label', window.label + ' quota ' + mode)
   ring.setAttribute('aria-valuemin', '0')
   ring.setAttribute('aria-valuemax', '100')
-  ring.setAttribute('aria-valuenow', window.used)
-  ring.setAttribute('aria-valuetext', percent.format(window.used) + '% used')
-  ring.style.setProperty('--usage', window.used)
+  ring.setAttribute('aria-valuenow', value)
+  ring.setAttribute('aria-valuetext', display + ' ' + mode)
+  ring.style.setProperty('--percentage', value)
   if (window.used >= 75) ring.classList.add(window.used >= 95 ? 'critical' : 'high')
-  ring.append(element('span', '', percent.format(window.used) + '%'))
+  ring.append(element('span', '', display))
   const info = element('div', 'window-info')
   info.append(element('strong', '', window.label))
   const reset = element('small', '', window.reset > now ? 'Resets in ' + untilReset(window.reset, now) : untilReset(window.reset, now))
@@ -191,6 +196,12 @@ async function refresh() {
     refreshButton.setAttribute('aria-busy', 'false')
   }
 }
+
+percentageMode.value = localStorage.getItem('percentage-mode') === 'remaining' ? 'remaining' : 'used'
+percentageMode.addEventListener('change', () => {
+  localStorage.setItem('percentage-mode', percentageMode.value)
+  render()
+})
 
 const priorTheme = localStorage.getItem('theme')
 appearance.value = ['light', 'dark'].includes(priorTheme) ? priorTheme : 'system'

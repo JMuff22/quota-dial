@@ -31,7 +31,10 @@
     <section class="usage" aria-labelledby="usage-heading">
       <header class="section-heading">
         <h2 id="usage-heading">Usage windows</h2>
-        <span>% of quota used</span>
+        <select id="percentage-mode" aria-label="Quota percentage">
+          <option value="used">% used</option>
+          <option value="remaining">% remaining</option>
+        </select>
       </header>
       <div id="providers"></div>
     </section>

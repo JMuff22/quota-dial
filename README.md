@@ -2,12 +2,12 @@
 
 Agent Timer is a desktop widget for comparing AI subscription quotas. It shows how much of each provider's allowance you've used, when it resets, and which signed-in model has the most headroom.
 
-Quota windows show a countdown and the reset's date, time, and time zone on the current device. The app uses UTC timestamps for comparisons and for saved reset offers, so the countdown follows the same instant if you travel or change time zones. Click **Pin** to keep the widget above other windows, or choose **System**, **Light**, or **Dark** in the toolbar.
+Use the selector next to **Usage windows** to show the percentage used or remaining. Quota windows show a countdown and the reset's date, time, and time zone on the current device. The app uses UTC timestamps for comparisons and for saved reset offers, so the countdown follows the same instant if you travel or change time zones. Click **Pin** to keep the widget above other windows, or choose **System**, **Light**, or **Dark** in the toolbar.
 
 ## Install
 
 - **macOS 13 or later** on Apple Silicon. Open the `.dmg` and drag Agent Timer to Applications. Local release builds are ad-hoc signed and unnotarized.
-- **Debian or Ubuntu desktop** on amd64. Run `sudo apt install ./Agent-Timer-0.2.1-amd64.deb` from the directory containing the package.
+- **Debian or Ubuntu desktop** on amd64. Run `sudo apt install ./Agent-Timer-0.2.2-amd64.deb` from the directory containing the package.
 
 Install and sign in to the provider CLIs you want to track. Agent Timer checks at launch and every five minutes while open. The refresh button lets you check sooner.
 
@@ -44,7 +44,7 @@ Run `npm start -- --demo` to preview the widget with sample data and no active p
 Release builds require a clean Git checkout at a `vMAJOR.MINOR.PATCH` tag. The build exports that commit's tracked files, installs the locked dependencies, runs the tests, and takes the app and installer version from the tag. Hover over the app footer version to see the source commit.
 
 ```sh
-git switch --detach v0.2.1
+git switch --detach v0.2.2
 # On macOS, using the macOS disk image and signing tools.
 npm run build:mac -- --arm64
 # For an amd64 Debian package.

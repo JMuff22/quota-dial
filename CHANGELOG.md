@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.2
+
+- Add a saved choice between used and remaining percentages in quota rings.
+
 ## 0.2.1
 
 - Show the device-local scheduled reset time below each countdown.
