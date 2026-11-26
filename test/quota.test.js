@@ -59,10 +59,12 @@ test('usage meters update their number, ring and accessibility labels when displ
   const { createContext, runInContext } = require('node:vm')
   const control = { setAttribute() {}, addEventListener() {} }
   const options = { addEventListener(event, listener) { this[event] = listener } }
+  const reminders = { ...options }
+  let permissionRequests = 0
   const storage = new Map()
   const context = createContext({
     document: {
-      getElementById: id => id === 'percentage-mode' ? options : control,
+      getElementById: id => ({ 'percentage-mode': options, 'reminder-lead': reminders }[id] ?? control),
       body: { classList: { toggle() {} } },
       documentElement: control,
       addEventListener() {},
@@ -76,7 +78,10 @@ test('usage meters update their number, ring and accessibility labels when displ
         }
       }
     },
-    window: { agentTimer: { pin() {}, read: () => new Promise(() => {}) } },
+    window: { agentTimer: {
+      mac: true, pin() {}, read: () => new Promise(() => {}),
+      prepareReminders: async () => { permissionRequests++ }
+    } },
     localStorage: { getItem: key => storage.get(key), setItem: (key, value) => storage.set(key, value) },
     setInterval() {}
   })
@@ -99,6 +104,16 @@ test('usage meters update their number, ring and accessibility labels when displ
   assert.equal(countdownLabel.textContent, 'Resets in 2m')
   runInContext('updateCountdowns(60_000)', context)
   assert.equal(countdownLabel.textContent, 'Resets in 1m')
+  assert.equal(permissionRequests, 0)
+  assert.equal(reminders.value, '0')
+  reminders.value = '1'
+  reminders.change()
+  assert.equal(permissionRequests, 1)
+  reminders.value = '24'
+  reminders.change()
+  reminders.value = '0'
+  reminders.change()
+  assert.equal(permissionRequests, 1)
 })
 
 test('banked Codex resets preserve each expiry and disclose missing rows', () => {

@@ -121,6 +121,11 @@ ipcMain.handle('usage:open', (event, provider) => {
   if (provider === 'codex') return shell.openExternal('https://chatgpt.com/codex/settings/usage')
 })
 
+ipcMain.handle('reset:prepare-reminders', (event) => {
+  // shortcut: Electron 45 initializes macOS authorization here, use an explicit API when Electron exposes one.
+  if (trusted(event) && process.platform === 'darwin' && !demo) Notification.isSupported()
+})
+
 ipcMain.handle('reset:remind', (event, provider, count, expires) => {
   const name = provider === 'codex' ? 'Codex' : provider === 'claude' ? 'Claude Code' : null
   const now = Date.now()

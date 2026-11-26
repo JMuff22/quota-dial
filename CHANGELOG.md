@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.5
+
+- Request macOS notification permission when expiry reminders are enabled.
+
 ## 0.2.4
 
 - Update countdown labels in place and skip visual timer updates while the window is hidden.

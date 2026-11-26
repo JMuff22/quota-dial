@@ -309,8 +309,14 @@ applyAppearance()
 
 const savedLead = localStorage.getItem('reset-reminder-lead')
 reminderLead.value = ['1', '24'].includes(savedLead) ? savedLead : '0'
+function initializeMacReminders() {
+  if (api.mac && reminderLead.value !== '0') void api.prepareReminders().catch(() => {})
+}
+initializeMacReminders()
 reminderLead.addEventListener('change', () => {
+  const wasEnabled = Number(localStorage.getItem('reset-reminder-lead')) > 0
   localStorage.setItem('reset-reminder-lead', reminderLead.value)
+  if (!wasEnabled) initializeMacReminders()
   reminderRetryAt = 0
   updateTimers()
 })
