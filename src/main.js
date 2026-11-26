@@ -1,10 +1,13 @@
 'use strict'
 
-const { app, BrowserWindow, ipcMain, shell } = require('electron')
+const { app, BrowserWindow, ipcMain, nativeImage, shell } = require('electron')
+const { execFile } = require('node:child_process')
 const { existsSync } = require('node:fs')
-const { homedir } = require('node:os')
+const { mkdtemp, rm } = require('node:fs/promises')
+const { homedir, tmpdir } = require('node:os')
 const { join } = require('node:path')
 const { pathToFileURL } = require('node:url')
+const { promisify } = require('node:util')
 const { readProviders } = require('./providers')
 const { version, sourceCommit } = require('../package.json')
 
@@ -21,10 +24,28 @@ if (!app.requestSingleInstanceLock()) app.quit()
 
 async function installedIcons() {
   if (process.platform !== 'darwin') return {}
-  const entries = await Promise.all(Object.entries({ codex: 'Codex.app', claude: 'Claude.app' }).map(async ([id, name]) => {
-    const bundle = ['/Applications', join(homedir(), 'Applications')].map(dir => join(dir, name)).find(existsSync)
-    const icon = bundle && await app.getFileIcon(bundle).catch(() => null)
-    return [id, icon && !icon.isEmpty() ? icon.toDataURL() : null]
+  const resources = {
+    codex: 'Codex.app/Contents/Resources/icon-codex-light.png',
+    claude: 'Claude.app/Contents/Resources/electron.icns'
+  }
+  const entries = await Promise.all(Object.entries(resources).map(async ([id, relativePath]) => {
+    const source = ['/Applications', join(homedir(), 'Applications')].map(dir => join(dir, relativePath)).find(existsSync)
+    if (!source) return [id, null]
+    let scratch
+    try {
+      let png = source
+      if (id === 'claude') {
+        scratch = await mkdtemp(join(tmpdir(), 'agent-timer-icon-'))
+        png = join(scratch, 'icon.png')
+        await promisify(execFile)('/usr/bin/sips', ['-s', 'format', 'png', '-Z', '128', source, '--out', png], { timeout: 2000 })
+      }
+      const icon = nativeImage.createFromPath(png)
+      return [id, icon.isEmpty() ? null : icon.resize({ width: 58, height: 58 }).toDataURL()]
+    } catch {
+      return [id, null]
+    } finally {
+      if (scratch) await rm(scratch, { recursive: true, force: true }).catch(() => {})
+    }
   }))
   return Object.fromEntries(entries)
 }
