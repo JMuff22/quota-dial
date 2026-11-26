@@ -4,6 +4,8 @@
 
 Quota Dial is a desktop widget for comparing AI subscription quotas. It shows how much of each provider's allowance you've used, when it resets, and which signed-in model has the most headroom.
 
+<img src="docs/quota-dial-demo.png" width="421" alt="Quota Dial in dark mode with sample Codex, Claude Code, and Grok Build quotas, reset countdowns, and a model recommendation">
+
 Use the selector next to **Usage windows** to show the percentage used or remaining. Quota windows show a countdown and the reset's date, time, and time zone on the current device. The app uses UTC timestamps for comparisons and for saved reset offers, so the countdown follows the same instant if you travel or change time zones. Click **Pin** to keep the widget above other windows, or choose **System**, **Light**, or **Dark** in the toolbar.
 
 ## Install
