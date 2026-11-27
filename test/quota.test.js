@@ -144,6 +144,14 @@ test('Claude offer text retains its GMT offset at midnight', () => {
   assert.equal(parseResetExpiry('Jan 2, 00:00 UTC', Date.UTC(2026, 11, 30)), Date.UTC(2027, 0, 2))
 })
 
+test('recommendation favors headroom that resets soon over headroom that lasts', () => {
+  const pool = (used, reset) => ({ label: 'Weekly', used, reset, shared: true })
+  const codex = { id: 'codex', model: 'GPT', state: 'live', windows: [pool(20, now + 162 * 3_600_000)] }
+  const claude = { id: 'claude', model: 'Opus', state: 'live', windows: [pool(50, now + 13 * 3_600_000)] }
+  assert.equal(recommendation([codex, claude], now).id, 'claude')
+  assert.equal(recommendation([codex, { ...claude, windows: [pool(97, now + 13 * 3_600_000)] }], now).id, 'codex')
+})
+
 test('an expiring banked reset changes the pick only if it restores enough usable headroom', () => {
   const late = now + 4 * 86400000
   const pool = (used, label = 'Weekly', reset = late) => ({ label, used, reset, shared: true })

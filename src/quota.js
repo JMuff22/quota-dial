@@ -231,7 +231,9 @@ function recommendation(providers, now = Date.now()) {
       if (tightest.used - afterUsed >= 30 && afterUsed < 100) conditional.push({ ...pick, offer, afterUsed })
     }
   }
-  const direct = candidates.toSorted((a, b) => a.used - b.used || (a.reset ?? Infinity) - (b.reset ?? Infinity))[0]
+  // Use-it-or-lose-it: headroom per hour until it resets; no reset time means no pressure.
+  const pressure = pick => (100 - pick.used) / Math.max((pick.reset ?? Infinity) - now, HOUR)
+  const direct = candidates.toSorted((a, b) => pressure(b) - pressure(a) || (a.reset ?? Infinity) - (b.reset ?? Infinity))[0]
   const afterReset = conditional.filter(pick => !direct || pick.afterUsed <= direct.used)
     .toSorted((a, b) => (a.offer.expires ?? Infinity) - (b.offer.expires ?? Infinity) || a.afterUsed - b.afterUsed)[0]
   return afterReset ?? direct ?? null
