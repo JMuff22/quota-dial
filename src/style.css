@@ -72,6 +72,7 @@ main { padding: 3px 17px 11px; }
 }
 #recommendation-title { font-size: 22px; line-height: 1.18; font-weight: 710; letter-spacing: -.04em; overflow-wrap: anywhere; }
 .recommendation p { margin: 6px 0 0; color: #d4e6db; font-size: 11.5px; line-height: 1.42; }
+.recommendation #recommendation-warning { color: #e2b471; font-weight: 650; }
 .usage { margin-top: 17px; }
 .section-heading { display: flex; align-items: baseline; justify-content: space-between; margin: 0 1px 8px; }
 h2 { font-size: 14px; margin: 0; letter-spacing: -.02em; }

@@ -10,6 +10,7 @@ const banks = document.getElementById('banks')
 const status = document.getElementById('status')
 const title = document.getElementById('recommendation-title')
 const detail = document.getElementById('recommendation-detail')
+const expiryWarning = document.getElementById('recommendation-warning')
 const clock = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' })
 const percent = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 })
 const appearance = document.getElementById('theme')
@@ -220,6 +221,16 @@ function updateRecommendation(now) {
       : 'Connect a signed-in CLI to compare quota headroom.'
   }
   updateText(detail, explanation)
+  const expiring = viewProviders.flatMap(provider => availableResets(provider.bank?.entries, now)
+    .filter(offer => offer.expires !== null && offer.expires - now <= 86_400_000 && offer !== pick?.offer)
+    .map(offer => ({ provider, offer })))
+    .toSorted((a, b) => a.offer.expires - b.offer.expires)
+  const [soonest] = expiring
+  const warning = soonest ? '⚠ ' + soonest.provider.name + ' ' + soonest.offer.title.toLowerCase() + ' expires in ' +
+    untilReset(soonest.offer.expires, now) + '. Redeem it or lose it.' +
+    (expiring.length > 1 ? ' ' + (expiring.length - 1) + ' more expiring within a day.' : '') : ''
+  updateText(expiryWarning, warning)
+  expiryWarning.hidden = !warning
 }
 
 function updateTimers() {

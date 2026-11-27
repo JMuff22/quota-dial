@@ -2,7 +2,8 @@
 
 ## 0.2.8
 
-- Recommend the model whose remaining quota would be lost soonest, ranking by headroom per hour until its window resets.
+- Recommend the model whose remaining quota would be lost soonest, ranking usable headroom per hour until its longest window resets, so refilling 5-hour windows no longer dominate.
+- Warn in the recommendation when a redeemable reset expires within a day.
 
 ## 0.2.7
 

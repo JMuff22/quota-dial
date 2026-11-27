@@ -220,7 +220,10 @@ function recommendation(providers, now = Date.now()) {
     const applicable = provider.windows.filter(window => window.shared || (window.model && modelName.includes(window.model.toLowerCase())))
     if (!applicable.some(window => window.shared) || applicable.some(window => window.reset && window.reset <= now)) continue
     const tightest = applicable.toSorted((a, b) => b.used - a.used || (b.reset ?? Infinity) - (a.reset ?? Infinity))[0]
-    const pick = { id: provider.id, model: provider.model, used: tightest.used, reset: tightest.reset, window: tightest.label }
+    // Headroom is truly lost only when the longest window resets; short windows refill.
+    const horizon = applicable.filter(window => window.reset).toSorted((a, b) => b.reset - a.reset)[0]
+    const pick = { id: provider.id, model: provider.model, used: tightest.used, reset: tightest.reset, window: tightest.label,
+      pressure: horizon ? (100 - tightest.used) /Math.max(horizon.reset - now, HOUR) : 0 }
     if (tightest.used < 100 && provider.ordinaryUsageAllowed !== false) candidates.push(pick)
     for (const offer of activeResets(provider.bank?.entries, now)) {
       const urgent = offer.expires !== null && offer.expires - now <= 2 * DAY
@@ -231,9 +234,8 @@ function recommendation(providers, now = Date.now()) {
       if (tightest.used - afterUsed >= 30 && afterUsed < 100) conditional.push({ ...pick, offer, afterUsed })
     }
   }
-  // Use-it-or-lose-it: headroom per hour until it resets; no reset time means no pressure.
-  const pressure = pick => (100 - pick.used) / Math.max((pick.reset ?? Infinity) - now, HOUR)
-  const direct = candidates.toSorted((a, b) => pressure(b) - pressure(a) || (a.reset ?? Infinity) - (b.reset ?? Infinity))[0]
+  // Use-it-or-lose-it: longest-window headroom per hour until it resets.
+  const direct = candidates.toSorted((a, b) => b.pressure - a.pressure ||(a.reset ?? Infinity) - (b.reset ?? Infinity))[0]
   const afterReset = conditional.filter(pick => !direct || pick.afterUsed <= direct.used)
     .toSorted((a, b) => (a.offer.expires ?? Infinity) - (b.offer.expires ?? Infinity) || a.afterUsed - b.afterUsed)[0]
   return afterReset ?? direct ?? null

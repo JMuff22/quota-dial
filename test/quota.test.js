@@ -150,6 +150,11 @@ test('recommendation favors headroom that resets soon over headroom that lasts',
   const claude = { id: 'claude', model: 'Opus', state: 'live', windows: [pool(50, now + 13 * 3_600_000)] }
   assert.equal(recommendation([codex, claude], now).id, 'claude')
   assert.equal(recommendation([codex, { ...claude, windows: [pool(97, now + 13 * 3_600_000)] }], now).id, 'codex')
+  const hours = h => now + h * 3_600_000
+  const short = (used, reset) => ({ ...pool(used, reset), label: '5-hour' })
+  const busyCodex = { ...codex, windows: [short(43, hours(4.3)), pool(22, hours(162))] }
+  const lateClaude = { ...claude, windows: [short(52, hours(1.3)), pool(88, hours(12.6))] }
+  assert.equal(recommendation([busyCodex, lateClaude], now).id, 'claude', 'a refilling 5-hour window is not lost quota')
 })
 
 test('an expiring banked reset changes the pick only if it restores enough usable headroom', () => {
