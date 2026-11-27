@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.8
+
+- Recommend the model whose remaining quota would be lost soonest, ranking by headroom per hour until its window resets.
+
 ## 0.2.7
 
 - Rename Agent Timer to Quota Dial and add the tagline “AI usage and resets at a glance.”
