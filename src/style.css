@@ -35,7 +35,7 @@ body { margin: 0; font-size: 13px; }
 }
 .mac .titlebar { padding-left: 88px; }
 .brand { display: grid; min-width: 0; gap: 2px; }
-.tagline { color: var(--muted); font-size: 10px; line-height: 1.2; }
+.tagline { color: var(--muted); font-size: 11px; line-height: 1.2; }
 .wordmark { font-weight: 720; font-size: 14px; letter-spacing: -0.02em; }
 .actions { display: flex; flex: none; gap: 6px; -webkit-app-region: no-drag; }
 button, select, input {
@@ -64,7 +64,7 @@ main { padding: 3px 17px 11px; }
 }
 .recommendation h1 {
   margin: 0 0 8px;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 730;
   letter-spacing: .12em;
   text-transform: uppercase;
@@ -96,8 +96,8 @@ footer { color: var(--muted); font-size: 11px; }
 .claude .monogram { background: #f6e6dd; color: #963e2b; }
 .grok .monogram { background: #eae7ef; color: #585173; }
 .provider h3 { margin: 0; font-size: 13px; line-height: 1.2; }
-.provider .metadata { font-size: 10.5px; color: var(--muted); margin: 2px 0 0; overflow-wrap: anywhere; }
-.state { margin-left: auto; flex: none; font-size: 10px; color: var(--muted); }
+.provider .metadata { font-size: 11px; color: var(--muted); margin: 2px 0 0; overflow-wrap: anywhere; }
+.state { margin-left: auto; flex: none; font-size: 11px; color: var(--muted); }
 .state.live { color: light-dark(#2a6954, #a9d9bb); }
 .state.stale { color: var(--amber); }
 .windows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-top: 9px; }
@@ -107,7 +107,7 @@ footer { color: var(--muted); font-size: 11px; }
 }
 .ring {
   display: grid; place-items: center;
-  font-size: 10px; font-weight: 730; font-variant-numeric: tabular-nums;
+  font-size: 11px; font-weight: 730; font-variant-numeric: tabular-nums;
   width: 41px; height: 41px; flex: 0 0 41px;
   border-radius: 50%;
   background: conic-gradient(var(--ink, var(--green)) calc(var(--percentage) * 1%), var(--track) 0);
@@ -115,7 +115,7 @@ footer { color: var(--muted); font-size: 11px; }
 .ring span { width: 33px; height: 33px; display: grid; place-items: center; border-radius: 50%; background: var(--surface); }
 .window-info { min-width: 0; }
 .window-info strong { display: block; font-size: 11px; overflow-wrap: anywhere; }
-.window-info small { color: var(--muted); font-size: 10px; display: block; margin-top: 2px; }
+.window-info small { color: var(--muted); font-size: 11px; display: block; margin-top: 2px; }
 .detail { margin: 8px 0 0; font-size: 11px; line-height: 1.45; color: var(--muted); }
 footer { margin: 10px 1px 0; display: flex; justify-content: space-between; gap: 12px; }
 .ring.high { --ink: var(--amber); }
@@ -145,7 +145,7 @@ dialog .detail { margin: 0 0 4px; }
 .save { background: var(--select); }
 #reset-error { color: var(--red); margin: 0; }
 #reset-error:empty { display: none; }
-.reset-time { display: block; margin-top: 2px; color: var(--muted); font-size: 10px; }
+.reset-time { display: block; margin-top: 2px; color: var(--muted); font-size: 11px; }
 .offer-actions { display: flex; gap: 10px; }
 .reminder-settings { display: flex; justify-content: space-between; align-items: center; margin: 0 1px 8px; font-size: 11px; }
 #reminder-status { margin: 0 1px 8px; }
