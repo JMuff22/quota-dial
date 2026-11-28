@@ -157,6 +157,21 @@ test('recommendation favors headroom that resets soon over headroom that lasts',
   assert.equal(recommendation([busyCodex, lateClaude], now).id, 'claude', 'a refilling 5-hour window is not lost quota')
 })
 
+test('a banked reset expiring before the weekly reset becomes the deadline for current headroom', () => {
+  const hours = h => now + h * 3_600_000
+  const pool = (used, reset, label = 'Weekly') => ({ label, used, reset, shared: true })
+  const offer = { title: 'Full reset', kind: 'full', expires: hours(52) }
+  const codex = { id: 'codex', model: 'GPT', state: 'live', windows: [pool(10, hours(3), '5-hour'), pool(39, hours(138))] }
+  const claude = { id: 'claude', model: 'Opus', state: 'live', windows: [pool(50, hours(100))] }
+  assert.equal(recommendation([codex, claude], now).id, 'claude')
+  const pick = recommendation([{ ...codex, bank: { entries: [offer] } }, claude], now)
+  assert.equal(pick.id, 'codex')
+  assert.equal(pick.redeemBy, offer)
+  assert.equal(pick.offer, undefined)
+  const sessionOnly = { ...codex, bank: { entries: [{ ...offer, kind: 'session' }] } }
+  assert.equal(recommendation([sessionOnly, claude], now).id, 'claude', 'a reset that leaves the weekly window alone is no deadline')
+})
+
 test('an expiring banked reset changes the pick only if it restores enough usable headroom', () => {
   const late = now + 4 * 86400000
   const pool = (used, label = 'Weekly', reset = late) => ({ label, used, reset, shared: true })

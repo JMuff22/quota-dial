@@ -3,7 +3,9 @@
 ## 0.2.8
 
 - Recommend the model whose remaining quota would be lost soonest, ranking usable headroom per hour until its longest window resets, so refilling 5-hour windows no longer dominate.
+- Treat a banked reset that expires before the weekly reset as the deadline for current headroom, and suggest using it up before redeeming.
 - Warn in the recommendation when a redeemable reset expires within a day.
+- Raise the smallest UI text to 11px.
 
 ## 0.2.7
 

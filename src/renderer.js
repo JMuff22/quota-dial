@@ -209,12 +209,15 @@ function updateRecommendation(now) {
   let explanation
   if (pick?.offer) {
     const expires = pick.offer.expires === null ? '.' : ' before it expires in ' + untilReset(pick.offer.expires, now) + '.'
-    explanation = 'If you redeem the ' + pick.offer.title.toLowerCase() + expires +
+    explanation = (pick.used < 100 ? 'Use the ' + percent.format(100 - pick.used) + '% left first. ' : '') +
+      'If you redeem the ' + pick.offer.title.toLowerCase() + expires +
       (pick.afterUsed === 0 ? ' It could restore your tightest window in full.' :
         ' Estimated tightest window after redemption: ' + percent.format(100 - pick.afterUsed) + '% left.')
   } else if (pick) {
     const remaining = percent.format(100 - pick.used) + '% left in its tightest window (' + pick.window + ').'
-    explanation = remaining + (pick.reset ? ' Resets in ' + untilReset(pick.reset, now) + '.' : '')
+    explanation = remaining + (pick.redeemBy
+      ? ' Use it up, then redeem the ' + pick.redeemBy.title.toLowerCase() + ' before it expires in ' + untilReset(pick.redeemBy.expires, now) + '.'
+      : pick.reset ? ' Resets in ' + untilReset(pick.reset, now) + '.' : '')
   } else {
     explanation = viewProviders.some(item => item.state === 'live')
       ? 'No reported model has current quota headroom.'
@@ -222,7 +225,7 @@ function updateRecommendation(now) {
   }
   updateText(detail, explanation)
   const expiring = viewProviders.flatMap(provider => availableResets(provider.bank?.entries, now)
-    .filter(offer => offer.expires !== null && offer.expires - now <= 86_400_000 && offer !== pick?.offer)
+    .filter(offer => offer.expires !== null && offer.expires - now <= 86_400_000 && offer !== pick?.offer && offer !== pick?.redeemBy)
     .map(offer => ({ provider, offer })))
     .toSorted((a, b) => a.offer.expires - b.offer.expires)
   const [soonest] = expiring

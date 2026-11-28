@@ -222,8 +222,12 @@ function recommendation(providers, now = Date.now()) {
     const tightest = applicable.toSorted((a, b) => b.used - a.used || (b.reset ?? Infinity) - (a.reset ?? Infinity))[0]
     // Headroom is truly lost only when the longest window resets; short windows refill.
     const horizon = applicable.filter(window => window.reset).toSorted((a, b) => b.reset - a.reset)[0]
+    // A banked reset that wipes that window and expires sooner moves the deadline: use the headroom, then redeem.
+    const redeemBy = horizon && activeResets(provider.bank?.entries, now)
+      .find(offer => offer.expires !== null && offer.expires < horizon.reset && coveredByReset(provider, horizon, offer))
+    const deadline = redeemBy?.expires ?? horizon?.reset
     const pick = { id: provider.id, model: provider.model, used: tightest.used, reset: tightest.reset, window: tightest.label,
-      pressure: horizon ? (100 - tightest.used) /Math.max(horizon.reset - now, HOUR) : 0 }
+      pressure: horizon ? (100 - tightest.used) / Math.max(deadline - now, HOUR) : 0, ...(redeemBy && { redeemBy }) }
     if (tightest.used < 100 && provider.ordinaryUsageAllowed !== false) candidates.push(pick)
     for (const offer of activeResets(provider.bank?.entries, now)) {
       const urgent = offer.expires !== null && offer.expires - now <= 2 * DAY
