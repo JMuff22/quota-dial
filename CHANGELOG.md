@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.9
+
+- Read Claude reset times again: newer Claude Code `/usage` output appends progress text such as `· 4h 29m of 5h` after the reset time.
+
 ## 0.2.8
 
 - Recommend the model whose remaining quota would be lost soonest, ranking usable headroom per hour until its longest window resets, so refilling 5-hour windows no longer dominate.

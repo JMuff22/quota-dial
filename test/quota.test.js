@@ -198,6 +198,9 @@ test('Claude scheduled resets honor the zone in CLI output, including at midnigh
   assert.equal(west[0].reset, Date.UTC(2026, 11, 11, 7))
   const fallBack = claudeQuota('Current session\n1% used\nResets Oct 25 at 3:30am (Europe/Helsinki)', Date.UTC(2026, 9, 25, 1, 5))
   assert.equal(fallBack[0].reset, Date.UTC(2026, 9, 25, 1, 30))
+  const progress = claudeQuota('Current session\n2% used\nResets 5:40pm (Europe/Helsinki) · 4h 29m of 5h\n' +
+    'Current week (all models)\n74% used\nResets Dec 19 at 5am (Europe/Helsinki) · day 6 of 7', Date.UTC(2026, 11, 17, 11))
+  assert.deepEqual(progress.map(window => window.reset), [Date.UTC(2026, 11, 17, 15, 40), Date.UTC(2026, 11, 19, 3)])
 })
 
 test('the saved Claude reset keeps its UTC instant when displayed in another zone', () => {

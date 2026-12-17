@@ -49,7 +49,8 @@ function grokQuota(result) {
 
 function claudeReset(line, now) {
   if (!line) return null
-  line = line.trim()
+  // Newer CLIs append progress: "5:40pm (Europe/Helsinki) · 4h 29m of 5h".
+  line = line.split('·', 1)[0].trim()
   const relative = line.match(/^in (.+)/i)
   if (relative) {
     const units = { w: 7 * DAY, d: DAY, h: HOUR, m: MINUTE }
